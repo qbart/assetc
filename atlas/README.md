@@ -8,6 +8,7 @@ The atlas packing of **[assetc](https://github.com/qbart/assetc)**, the asset co
 - **`Settings`** and **`Packing`**: those choices, their defaults and ranges, and `validate`.
 - **`Error`**: why packing failed, as a typed value whose message is the one assetc reports.
 - **`Atlas`** and **`Frame`**: the result: the image, and each frame's rectangle in it, the size of the image it came from and, when trimmed, where it started there; texture coordinates with `uv`.
+- **`slice`**: the inverse of a grid `pack`: a sheet laid out in cells back into frames, empty cells skipped, optionally trimmed; `Atlas::frame_image` crops a frame's pixels.
 - **`trim_bounds`** and **`blit`**: the two image operations packing is made of, for tools of your own.
 
 Images are RGBA8 ([`Image`], from [`assetc-colors`](https://crates.io/crates/assetc-colors)). There are no file formats: reading image files, assetc's `atlas.toml` and writing `.aatlas.bin` stay in assetc; the format specs are in [`docs/spec/`](https://github.com/qbart/assetc/tree/main/docs/spec) and this crate's page is [`docs/features/atlas-crate.md`](https://github.com/qbart/assetc/blob/main/docs/features/atlas-crate.md).

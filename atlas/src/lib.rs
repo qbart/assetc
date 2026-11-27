@@ -35,6 +35,8 @@ pub enum Error {
         width: u32,
         height: u32,
     },
+    /// Slicing without `cell_width` and `cell_height`.
+    CellSizeRequired,
     /// The packed atlas would exceed `max_size`.
     TooLarge {
         width: u32,
@@ -58,6 +60,7 @@ impl std::fmt::Display for Error {
                 f,
                 "{name} is larger than the {width} × {height} px cell and the resize feature is off"
             ),
+            Self::CellSizeRequired => f.write_str("slicing needs cell_width and cell_height"),
             Self::TooLarge {
                 width,
                 height,
@@ -227,6 +230,13 @@ impl Atlas {
     pub fn uv(&self, index: usize) -> Option<[f32; 4]> {
         let (w, h) = self.image.dimensions();
         self.frames.get(index).map(|f| f.uv(w, h))
+    }
+
+    /// The `index`th frame's pixels, cropped out of the atlas image.
+    pub fn frame_image(&self, index: usize) -> Option<Image> {
+        self.frames
+            .get(index)
+            .map(|f| self.image.crop(f.x, f.y, f.width, f.height))
     }
 
     /// `grid 4 × 3` or `pack`.
@@ -457,6 +467,75 @@ pub fn pack(settings: &Settings, images: Vec<(String, Image)>) -> Result<Atlas, 
         cell,
     })
 }
+
+/// Cuts `image`, a sheet laid out as a grid, into frames: the inverse of [`pack`] with
+/// [`Packing::Grid`] and the same `settings`, given the packed column count (`Atlas::columns`)
+/// as `settings.columns`. Cell `(column, row)` starts at
+/// `padding + column × (cell_width + padding)` across and likewise down. `cell_width` and
+/// `cell_height` must be set; rows are as many as fit.
+///
+/// `columns` `0` infers as many as fit across the sheet, which suits a sheet that has no
+/// metadata. For a packed sheet it is exact only while the width was not rounded up to whole
+/// 4 × 4 blocks past the packed columns: `pack` picks columns from the image count, so three
+/// 1 px cells pack into 2 columns on a 4 px sheet, and `0` would infer 4 and misname frames.
+///
+/// Fully transparent cells are skipped. With `trim` a frame is cropped to its pixels with
+/// alpha above 0. Each frame is named by its cell's index in row-major order (`"0"`,
+/// `"1"`, …), skipped cells counted, so names stay stable when a cell is emptied. A frame's
+/// source is its cell: `source_width` and `source_height` are the cell size, `offset_x` and
+/// `offset_y` where a trimmed frame starts in it. The atlas keeps `image` unchanged.
+pub fn slice(settings: &Settings, image: Image) -> Result<Atlas, Error> {
+    settings.validate()?;
+    let (cw, ch) = (settings.cell_width, settings.cell_height);
+    if cw == 0 || ch == 0 {
+        return Err(Error::CellSizeRequired);
+    }
+    let pad = settings.padding;
+    let fit = |side: u32, cell: u32| side.saturating_sub(pad) / (cell + pad);
+    let (width, height) = image.dimensions();
+    let columns = match settings.columns {
+        0 => fit(width, cw),
+        c => c.min(fit(width, cw)),
+    };
+    let rows = fit(height, ch);
+    let mut frames = Vec::new();
+    for row in 0..rows {
+        for column in 0..columns {
+            let (x, y) = (pad + column * (cw + pad), pad + row * (ch + pad));
+            let cell = image.crop(x, y, cw, ch);
+            if cell.texels().iter().all(|p| p[3] == 0) {
+                continue;
+            }
+            let (ox, oy, w, h) = if settings.trim {
+                trim_bounds(&cell)
+            } else {
+                (0, 0, cw, ch)
+            };
+            frames.push(Frame {
+                name: (row * columns + column).to_string(),
+                x: x + ox,
+                y: y + oy,
+                width: w,
+                height: h,
+                source_width: cw,
+                source_height: ch,
+                offset_x: ox,
+                offset_y: oy,
+            });
+        }
+    }
+    if frames.is_empty() {
+        return Err(Error::NoFrames);
+    }
+    Ok(Atlas {
+        image,
+        frames,
+        packing: Packing::Grid,
+        columns,
+        cell: (cw, ch),
+    })
+}
+
 
 /// The atlas size, rounded to powers of two when asked and to whole 4 × 4 blocks always (BC and
 /// ASTC textures must be), within the max size.

@@ -136,6 +136,104 @@ fn packing_trims_extrudes_and_fits() {
 }
 
 #[test]
+fn slicing_inverts_grid_packing() {
+    let settings = Settings {
+        cell_width: 8,
+        cell_height: 8,
+        columns: 2,
+        ..Settings::default()
+    };
+    let images = vec![
+        ("a".into(), square(8, [255, 0, 0, 255])),
+        ("b".into(), square(8, [0, 255, 0, 255])),
+        ("empty".into(), Image::new(8, 8)),
+        ("d".into(), square(8, [0, 0, 255, 255])),
+    ];
+    let packed = pack(&settings, images).unwrap();
+    let sliced = slice(&settings, packed.image.clone()).unwrap();
+    let names: Vec<&str> = sliced.frames.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["0", "1", "3"]);
+    for (s, p) in sliced.frames.iter().zip([0, 1, 3].map(|i| &packed.frames[i])) {
+        assert_eq!((s.x, s.y, s.width, s.height), (p.x, p.y, p.width, p.height));
+    }
+    assert_eq!(sliced.frame_image(2), Some(square(8, [0, 0, 255, 255])));
+    assert_eq!((sliced.columns, sliced.cell), (2, (8, 8)));
+    assert_eq!(sliced.summary(), "grid 2 × 2");
+}
+
+#[test]
+fn slicing_a_block_rounded_sheet_needs_the_packed_columns() {
+    // Three 1 px cells pack into 2 columns, and the 2 × 2 sheet rounds up to 4 × 4.
+    let settings = Settings {
+        cell_width: 1,
+        cell_height: 1,
+        padding: 0,
+        ..Settings::default()
+    };
+    let colors = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+    let images = colors
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (i.to_string(), Image::filled(1, 1, *c)))
+        .collect();
+    let packed = pack(&settings, images).unwrap();
+    assert_eq!((packed.columns, packed.image.dimensions()), (2, (4, 4)));
+    let settings = Settings {
+        columns: packed.columns,
+        ..settings
+    };
+    let sliced = slice(&settings, packed.image).unwrap();
+    let names: Vec<&str> = sliced.frames.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["0", "1", "2"]);
+    for (i, c) in colors.iter().enumerate() {
+        assert_eq!(sliced.frame_image(i), Some(Image::filled(1, 1, *c)));
+    }
+}
+
+#[test]
+fn slicing_trims_within_cells() {
+    // Two 4 px cells, no padding; a 1 × 2 dot at (1, 1) of the second.
+    let mut sheet = Image::new(8, 4);
+    sheet.set_pixel(5, 1, [9; 4]);
+    sheet.set_pixel(5, 2, [9; 4]);
+    let settings = Settings {
+        cell_width: 4,
+        cell_height: 4,
+        padding: 0,
+        trim: true,
+        ..Settings::default()
+    };
+    let atlas = slice(&settings, sheet).unwrap();
+    assert_eq!(atlas.frames.len(), 1);
+    let f = &atlas.frames[0];
+    assert_eq!(f.name, "1");
+    assert_eq!((f.x, f.y, f.width, f.height), (5, 1, 1, 2));
+    assert_eq!((f.offset_x, f.offset_y), (1, 1));
+    assert_eq!((f.source_width, f.source_height), (4, 4));
+    assert_eq!(atlas.frame_image(0), Some(Image::filled(1, 2, [9; 4])));
+}
+
+#[test]
+fn slicing_needs_a_cell_and_a_frame() {
+    let sheet = Image::filled(8, 8, [1; 4]);
+    assert_eq!(
+        slice(&Settings::default(), sheet.clone()).unwrap_err(),
+        Error::CellSizeRequired
+    );
+    let settings = Settings {
+        cell_width: 4,
+        cell_height: 4,
+        padding: 0,
+        ..Settings::default()
+    };
+    assert_eq!(
+        slice(&settings, Image::new(8, 8)).unwrap_err(),
+        Error::NoFrames
+    );
+    assert_eq!(slice(&settings, sheet).unwrap().frames.len(), 4);
+}
+
+#[test]
 fn blits_clip_at_the_edges() {
     let mut atlas = Image::new(4, 4);
     blit(&mut atlas, &square(2, [7; 4]), 0, 0, 2);
