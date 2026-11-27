@@ -15,6 +15,52 @@ pub const MAX_PADDING: u32 = 64;
 /// The largest `max_size`, px.
 pub const MAX_SIZE: u32 = 16384;
 
+/// Why an atlas could not be packed. `Display` gives the message `atlas.toml` reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    /// A setting above its maximum: `key` and that maximum.
+    OutOfRange { key: &'static str, max: u32 },
+    /// `extrude` larger than `padding`.
+    ExtrudeOverPadding,
+    /// `max_size` outside `1..=MAX_SIZE`.
+    MaxSizeOutOfRange,
+    /// No images were given.
+    NoFrames,
+    /// The packed atlas would exceed `max_size`.
+    TooLarge {
+        width: u32,
+        height: u32,
+        max_size: u32,
+    },
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::OutOfRange { key, max } => write!(f, "{key} must be 0–{max}"),
+            Self::ExtrudeOverPadding => f.write_str("extrude must not exceed padding"),
+            Self::MaxSizeOutOfRange => write!(f, "max_size must be 1–{MAX_SIZE}"),
+            Self::NoFrames => f.write_str("no frames"),
+            Self::TooLarge {
+                width,
+                height,
+                max_size,
+            } => write!(
+                f,
+                "the atlas would be {width} × {height} px, larger than max_size {max_size}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<Error> for String {
+    fn from(error: Error) -> Self {
+        error.to_string()
+    }
+}
+
 /// How frames are laid out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Packing {
@@ -88,7 +134,7 @@ impl Default for Settings {
 
 impl Settings {
     /// The first value out of range.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), Error> {
         for (key, value, max) in [
             ("cell_width", self.cell_width, MAX_CELL),
             ("cell_height", self.cell_height, MAX_CELL),
@@ -97,14 +143,14 @@ impl Settings {
             ("extrude", self.extrude, MAX_PADDING),
         ] {
             if value > max {
-                return Err(format!("{key} must be 0–{max}"));
+                return Err(Error::OutOfRange { key, max });
             }
         }
         if self.extrude > self.padding {
-            return Err("extrude must not exceed padding".into());
+            return Err(Error::ExtrudeOverPadding);
         }
         if !(1..=MAX_SIZE).contains(&self.max_size) {
-            return Err(format!("max_size must be 1–{MAX_SIZE}"));
+            return Err(Error::MaxSizeOutOfRange);
         }
         Ok(())
     }
@@ -241,10 +287,10 @@ type Part = (String, Image, (u32, u32), (u32, u32));
 
 /// Packs named images by `settings`: grid cells or shelves, trimmed, padded, extruded and
 /// rounded as asked. Frames keep the order given.
-pub fn pack(settings: &Settings, images: Vec<(String, Image)>) -> Result<Atlas, String> {
+pub fn pack(settings: &Settings, images: Vec<(String, Image)>) -> Result<Atlas, Error> {
     settings.validate()?;
     if images.is_empty() {
-        return Err("no frames".into());
+        return Err(Error::NoFrames);
     }
     let pad = settings.padding;
     let mut frames = Vec::with_capacity(images.len());
@@ -379,7 +425,7 @@ pub fn pack(settings: &Settings, images: Vec<(String, Image)>) -> Result<Atlas, 
 
 /// The atlas size, rounded to powers of two when asked and to whole 4 × 4 blocks always (BC and
 /// ASTC textures must be), within the max size.
-fn rounded(settings: &Settings, width: u32, height: u32) -> Result<(u32, u32), String> {
+fn rounded(settings: &Settings, width: u32, height: u32) -> Result<(u32, u32), Error> {
     let (width, height) = if settings.power_of_two {
         (width.next_power_of_two(), height.next_power_of_two())
     } else {
@@ -390,173 +436,14 @@ fn rounded(settings: &Settings, width: u32, height: u32) -> Result<(u32, u32), S
         height.max(1).next_multiple_of(4),
     );
     if width.max(height) > settings.max_size {
-        return Err(format!(
-            "the atlas would be {width} × {height} px, larger than max_size {}",
-            settings.max_size
-        ));
+        return Err(Error::TooLarge {
+            width,
+            height,
+            max_size: settings.max_size,
+        });
     }
     Ok((width, height))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn square(size: u32, color: [u8; 4]) -> Image {
-        Image::filled(size, size, color)
-    }
-
-    #[test]
-    fn grids_are_flipbooks_in_order() {
-        let settings = Settings::default();
-        let images = (0..5)
-            .map(|i| (format!("f{i}"), square(8, [i * 40, 0, 0, 255])))
-            .collect();
-        let atlas = pack(&settings, images).unwrap();
-        // 5 frames: 3 columns, 2 rows of 8 px cells, 2 px padding: 32 × 22, rounded to whole
-        // blocks.
-        assert_eq!(atlas.image.dimensions(), (32, 24));
-        assert_eq!(atlas.frames[4].name, "f4");
-        assert_eq!((atlas.frames[4].x, atlas.frames[4].y), (12, 12));
-        assert_eq!(atlas.image.pixel(12, 12), [160, 0, 0, 255]);
-        // Padding stays transparent.
-        assert_eq!(atlas.image.pixel(0, 0), [0; 4]);
-        assert_eq!(atlas.summary(), "grid 3 × 2");
-        assert_eq!(atlas.frame("f1").map(|f| f.x), Some(12));
-        assert_eq!(
-            atlas.uv(0),
-            Some([2.0 / 32.0, 2.0 / 24.0, 10.0 / 32.0, 10.0 / 24.0])
-        );
-        assert_eq!(atlas.uv(5), None);
-    }
-
-    #[test]
-    fn large_frames_shrink_into_their_cells() {
-        let settings = Settings {
-            cell_width: 8,
-            cell_height: 8,
-            ..Settings::default()
-        };
-        let atlas = pack(
-            &settings,
-            vec![("wide".into(), Image::filled(32, 16, [9; 4]))],
-        )
-        .unwrap();
-        let f = &atlas.frames[0];
-        // Aspect kept, centered: 8 × 4 in an 8 × 8 cell.
-        assert_eq!((f.x, f.y, f.width, f.height), (2, 4, 8, 4));
-        assert_eq!((f.source_width, f.source_height), (32, 16));
-        assert_eq!(atlas.image.pixel(5, 5), [9; 4]);
-    }
-
-    #[test]
-    fn packing_trims_extrudes_and_fits() {
-        let settings = Settings {
-            packing: Packing::Pack,
-            trim: true,
-            extrude: 1,
-            power_of_two: true,
-            ..Settings::default()
-        };
-        // A 16 px image with an opaque 4 × 4 square at (6, 2).
-        let mut sprite = Image::new(16, 16);
-        for y in 2..6 {
-            for x in 6..10 {
-                sprite.set_pixel(x, y, [0, 255, 0, 255]);
-            }
-        }
-        assert_eq!(trim_bounds(&sprite), (6, 2, 4, 4));
-        assert_eq!(trim_bounds(&Image::new(3, 2)), (0, 0, 3, 2));
-        let images = vec![
-            ("a".into(), sprite),
-            ("b".into(), square(8, [0, 0, 255, 255])),
-        ];
-        let atlas = pack(&settings, images).unwrap();
-        assert_eq!(atlas.summary(), "pack");
-        let a = &atlas.frames[0];
-        assert_eq!((a.width, a.height, a.offset_x, a.offset_y), (4, 4, 6, 2));
-        assert_eq!((a.source_width, a.source_height), (16, 16));
-        let (w, h) = atlas.image.dimensions();
-        assert!(w.is_power_of_two() && h.is_power_of_two());
-        // Extruded: the pixel left of `b` repeats its edge.
-        let b = &atlas.frames[1];
-        assert_eq!(atlas.image.pixel(b.x - 1, b.y), [0, 0, 255, 255]);
-        let too_big = Settings {
-            max_size: 8,
-            ..settings
-        };
-        assert_eq!(
-            pack(&too_big, vec![("a".into(), square(16, [255; 4]))]).unwrap_err(),
-            "the atlas would be 32 × 32 px, larger than max_size 8"
-        );
-    }
-
-    #[test]
-    fn blits_clip_at_the_edges() {
-        let mut atlas = Image::new(4, 4);
-        blit(&mut atlas, &square(2, [7; 4]), 0, 0, 2);
-        assert_eq!(atlas.pixel(3, 3), [7; 4]);
-        blit(&mut atlas, &Image::new(0, 0), 1, 1, 1);
-    }
-
-    #[test]
-    fn settings_are_checked() {
-        assert_eq!(
-            pack(&Settings::default(), Vec::new()).unwrap_err(),
-            "no frames"
-        );
-        let bad = |s: Settings| s.validate().unwrap_err();
-        assert_eq!(
-            bad(Settings {
-                extrude: 3,
-                ..Settings::default()
-            }),
-            "extrude must not exceed padding"
-        );
-        assert_eq!(
-            bad(Settings {
-                padding: 65,
-                ..Settings::default()
-            }),
-            "padding must be 0–64"
-        );
-        assert_eq!(
-            bad(Settings {
-                max_size: 0,
-                ..Settings::default()
-            }),
-            "max_size must be 1–16384"
-        );
-        assert_eq!(Packing::from_key("pack"), Some(Packing::Pack));
-        assert_eq!(Packing::from_key("shelf"), None);
-    }
-
-    #[test]
-    fn atlases_are_whole_blocks() {
-        // One 867 × 5 frame with 1 px padding: 869 × 7, rounded to 872 × 8.
-        let settings = Settings {
-            padding: 1,
-            ..Settings::default()
-        };
-        let atlas = pack(
-            &settings,
-            vec![("f".into(), Image::filled(867, 5, [255; 4]))],
-        )
-        .unwrap();
-        assert_eq!(atlas.image.dimensions(), (872, 8));
-        let f = &atlas.frames[0];
-        // The UVs are made for the stored size, so they hold on the GPU too.
-        assert_eq!(
-            f.uv(872, 8),
-            [1.0 / 872.0, 1.0 / 8.0, 868.0 / 872.0, 6.0 / 8.0]
-        );
-        // The extra columns and rows stay transparent.
-        assert_eq!(atlas.image.pixel(871, 7), [0; 4]);
-        // The rounded size counts against max_size.
-        let small = Settings {
-            max_size: 870,
-            ..settings
-        };
-        assert!(pack(&small, vec![("f".into(), Image::filled(867, 5, [255; 4]))]).is_err());
-    }
-}
+mod tests;

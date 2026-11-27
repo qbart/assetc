@@ -6,6 +6,7 @@ The atlas packing of **[assetc](https://github.com/qbart/assetc)**, the asset co
 
 - **`pack`**: named images into one atlas, either as a **grid** (every frame in a cell of one size, row by row: flipbooks; frames larger than their cell are scaled down to fit) or **packed** tightly on shelves, optionally **trimmed** to their opaque pixels. Frames get **padding** around them, their edges can be **extruded** into it so neighbours never bleed when sampled or mipmapped, and the atlas can be rounded to **powers of two** within a **max size**.
 - **`Settings`** and **`Packing`**: those choices, their defaults and ranges, and `validate`.
+- **`Error`**: why packing failed, as a typed value whose message is the one assetc reports.
 - **`Atlas`** and **`Frame`**: the result: the image, and each frame's rectangle in it, the size of the image it came from and, when trimmed, where it started there; texture coordinates with `uv`.
 - **`trim_bounds`** and **`blit`**: the two image operations packing is made of, for tools of your own.
 
@@ -38,7 +39,7 @@ let atlas = pack(&settings, sprites)?;
 let (width, height) = atlas.image.dimensions();
 let gem = atlas.frame("gem").unwrap();
 println!("{width} × {height} px, gem at ({}, {}) uv {:?}", gem.x, gem.y, gem.uv(width, height));
-# Ok::<(), String>(())
+# Ok::<(), assetc_atlas::Error>(())
 ```
 
 ## License
