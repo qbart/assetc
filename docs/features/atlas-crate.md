@@ -14,7 +14,8 @@ padding and extrusion, the same frame rectangles to the pixel.
   [crates.io](https://crates.io/crates/assetc-atlas).
 - Depends on [`assetc-colors`](colors.md) for its `Image` (re-exported as
   `assetc_atlas::Image`) and on `imgio` (no default features: no file
-  formats) for the Lanczos-3 resize of frames scaled into grid cells.
+  formats) for the Lanczos-3 resize of frames scaled into grid cells. The resize
+  treats frames as sRGB-encoded and resamples them in linear light.
 - No file formats: no `atlas.toml`, no `.aatlas.bin`, no image files, no
   folders. It works on plain values: named RGBA8 images in, an image and
   frame rectangles out.

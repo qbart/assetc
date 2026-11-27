@@ -48,6 +48,27 @@ fn large_frames_shrink_into_their_cells() {
 }
 
 #[test]
+fn shrinking_blends_in_linear_light() {
+    // Black and white columns averaged into one pixel: linear light gives sRGB 188,
+    // the gamma-space average would be 128.
+    let mut stripes = Image::new(2, 2);
+    for y in 0..2 {
+        stripes.set_pixel(0, y, [0, 0, 0, 255]);
+        stripes.set_pixel(1, y, [255, 255, 255, 255]);
+    }
+    let settings = Settings {
+        cell_width: 1,
+        cell_height: 1,
+        padding: 0,
+        ..Settings::default()
+    };
+    let atlas = pack(&settings, vec![("s".into(), stripes)]).unwrap();
+    let [r, g, b, a] = atlas.image.pixel(0, 0);
+    assert_eq!(a, 255);
+    assert!((180..=196).contains(&r) && r == g && g == b, "{r} {g} {b}");
+}
+
+#[test]
 fn packing_trims_extrudes_and_fits() {
     let settings = Settings {
         packing: Packing::Pack,

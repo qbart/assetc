@@ -263,11 +263,12 @@ pub fn blit(atlas: &mut Image, image: &Image, x: u32, y: u32, extrude: u32) {
     }
 }
 
-/// Lanczos-3, color weighted by alpha so transparent pixels do not bleed.
+/// Lanczos-3 in linear light (frames are sRGB-encoded), color weighted by alpha so
+/// transparent pixels do not bleed.
 fn resize(image: &Image, width: u32, height: u32) -> Image {
     let options = ResizeOptions {
         filter: Filter::Lanczos3,
-        srgb: Some(false),
+        srgb: Some(true),
         premultiply: true,
         ..Default::default()
     };
