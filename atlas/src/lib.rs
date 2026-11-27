@@ -2,8 +2,11 @@
 
 pub use assetc_colors::Image;
 
+#[cfg(feature = "resize")]
 use imgio::mip::Filter;
+#[cfg(feature = "resize")]
 use imgio::resize::ResizeOptions;
+#[cfg(feature = "resize")]
 use imgio::{Format, Surface};
 
 /// The largest cell side, px.
@@ -26,6 +29,12 @@ pub enum Error {
     MaxSizeOutOfRange,
     /// No images were given.
     NoFrames,
+    /// A grid frame larger than its cell, built without the `resize` feature.
+    FrameLargerThanCell {
+        name: String,
+        width: u32,
+        height: u32,
+    },
     /// The packed atlas would exceed `max_size`.
     TooLarge {
         width: u32,
@@ -41,6 +50,14 @@ impl std::fmt::Display for Error {
             Self::ExtrudeOverPadding => f.write_str("extrude must not exceed padding"),
             Self::MaxSizeOutOfRange => write!(f, "max_size must be 1–{MAX_SIZE}"),
             Self::NoFrames => f.write_str("no frames"),
+            Self::FrameLargerThanCell {
+                name,
+                width,
+                height,
+            } => write!(
+                f,
+                "{name} is larger than the {width} × {height} px cell and the resize feature is off"
+            ),
             Self::TooLarge {
                 width,
                 height,
@@ -263,6 +280,7 @@ pub fn blit(atlas: &mut Image, image: &Image, x: u32, y: u32, extrude: u32) {
     }
 }
 
+#[cfg(feature = "resize")]
 /// Lanczos-3 in linear light (frames are sRGB-encoded), color weighted by alpha so
 /// transparent pixels do not bleed.
 fn resize(image: &Image, width: u32, height: u32) -> Image {
@@ -280,6 +298,22 @@ fn resize(image: &Image, width: u32, height: u32) -> Image {
         height: resized.height,
         pixels: resized.data.to_vec(),
     }
+}
+
+/// `image` scaled down to `size` to fit its `cell`.
+#[cfg(feature = "resize")]
+fn shrink(_: &str, image: Image, _: (u32, u32), size: (u32, u32)) -> Result<Image, Error> {
+    Ok(resize(&image, size.0, size.1))
+}
+
+/// Without the `resize` feature a frame must fit its cell.
+#[cfg(not(feature = "resize"))]
+fn shrink(name: &str, _: Image, cell: (u32, u32), _: (u32, u32)) -> Result<Image, Error> {
+    Err(Error::FrameLargerThanCell {
+        name: name.to_string(),
+        width: cell.0,
+        height: cell.1,
+    })
 }
 
 /// A frame ready to pack: its name, pixels (trimmed or whole), where those start in the
@@ -325,7 +359,7 @@ pub fn pack(settings: &Settings, images: Vec<(String, Image)>) -> Result<Atlas, 
                         ((sw as f64 * scale).round() as u32).max(1),
                         ((sh as f64 * scale).round() as u32).max(1),
                     );
-                    resize(&image, w, h)
+                    shrink(&name, image, (cw, ch), (w, h))?
                 } else {
                     image
                 };

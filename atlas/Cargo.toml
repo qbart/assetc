@@ -12,7 +12,13 @@ readme = "README.md"
 keywords = ["gamedev", "atlas", "sprite", "texture-packing", "spritesheet"]
 categories = ["game-development", "graphics", "rendering"]
 
+[features]
+default = ["resize"]
+# Frames larger than their grid cell are scaled down (imgio, Lanczos-3); without it they
+# are an error.
+resize = ["dep:imgio"]
+
 [dependencies]
 assetc-colors = { path = "../colors", version = "0.9.0" }
 # Frames scaled into grid cells: Lanczos-3, weighted by alpha. No file formats.
-imgio = { version = "0.1.0", default-features = false }
+imgio = { version = "0.1.0", default-features = false, optional = true }

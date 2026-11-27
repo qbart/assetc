@@ -29,6 +29,26 @@ fn grids_are_flipbooks_in_order() {
 }
 
 #[test]
+#[cfg(not(feature = "resize"))]
+fn large_frames_fail_without_resize() {
+    let settings = Settings {
+        cell_width: 8,
+        cell_height: 8,
+        ..Settings::default()
+    };
+    let error = pack(&settings, vec![("wide".into(), Image::filled(32, 16, [9; 4]))]);
+    assert_eq!(
+        error.unwrap_err(),
+        Error::FrameLargerThanCell {
+            name: "wide".into(),
+            width: 8,
+            height: 8
+        }
+    );
+}
+
+#[test]
+#[cfg(feature = "resize")]
 fn large_frames_shrink_into_their_cells() {
     let settings = Settings {
         cell_width: 8,
@@ -48,6 +68,7 @@ fn large_frames_shrink_into_their_cells() {
 }
 
 #[test]
+#[cfg(feature = "resize")]
 fn shrinking_blends_in_linear_light() {
     // Black and white columns averaged into one pixel: linear light gives sRGB 188,
     // the gamma-space average would be 128.
