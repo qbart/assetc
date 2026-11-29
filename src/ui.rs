@@ -50,6 +50,7 @@ use crate::vertex_colors;
 mod anim;
 mod collider;
 mod config_dialog;
+mod crop;
 mod curve;
 mod custom;
 mod data;
@@ -100,6 +101,8 @@ struct UiState {
     selection: Option<Selection>,
     /// Set when the selection changed or the trees were rescanned.
     reinspect: bool,
+    /// The image being cropped in the 2D canvas; see docs/features/crop.md.
+    crop: Option<crop::CropEdit>,
     inspector: Inspector,
     inspected: Option<Inspected>,
     view: View,
@@ -670,6 +673,7 @@ impl Default for UiState {
             build: BuildStatus::Idle,
             selection: None,
             reinspect: false,
+            crop: None,
             inspector: Inspector::default(),
             inspected: None,
             view: View::default(),
@@ -1116,6 +1120,9 @@ fn shell(
     } else {
         BG_CENTER
     };
+    // Set when the 2D image canvas is shown; cropping ends otherwise.
+    let mut crop_request = None;
+    let mut crop_shown = false;
     egui::CentralPanel::default()
         .frame(Frame::new().fill(fill))
         .show(&mut root, |ui| {
@@ -1437,14 +1444,28 @@ fn shell(
                         data_view(ui, rect, table, &mut state.data_filter);
                     }
                 }
-                (Shown::Specimen | Shown::CompiledFont, _) | (_, ViewMode::TwoD) => canvas(
-                    ui,
-                    rect,
-                    state.inspected.as_mut(),
-                    &mut state.view,
-                    &mut state.canvas_options,
-                    &mut state.vision,
-                ),
+                (Shown::Specimen | Shown::CompiledFont, _) | (_, ViewMode::TwoD) => {
+                    let croppable = shown == Shown::Image
+                        && state
+                            .selection
+                            .as_ref()
+                            .is_some_and(|s| s.location == Location::Input)
+                        && state
+                            .inspected
+                            .as_ref()
+                            .is_some_and(|i| crate::crop::can_crop(&i.path));
+                    crop_shown = true;
+                    crop_request = canvas(
+                        ui,
+                        rect,
+                        state.inspected.as_mut(),
+                        &mut state.view,
+                        &mut state.canvas_options,
+                        &mut state.vision,
+                        croppable,
+                        &mut state.crop,
+                    );
+                }
                 (_, ViewMode::ThreeD) => canvas_3d(
                     ui,
                     rect,
@@ -1456,6 +1477,12 @@ fn shell(
             }
         });
 
+    if !crop_shown {
+        state.crop = None;
+    }
+    if let Some(request) = crop_request {
+        apply_crop(&mut state, &project, request);
+    }
     confirm_delete(&ctx, &mut state, &project);
     make_material_dialog(&ctx, &mut state, &project);
     if state.licenses {
@@ -3481,6 +3508,44 @@ fn moved_or_copied(
             state.tree_scroll = true;
         }
         Err(e) => state.notice = Some(format!("{failed}: {e}")),
+    }
+}
+
+/// Saves an approved crop, see docs/features/crop.md#saving.
+fn apply_crop(state: &mut UiState, project: &Project, request: CropRequest) {
+    let rect = match request {
+        CropRequest::Failed(e) => {
+            state.notice = Some(format!("Crop failed: {e}"));
+            return;
+        }
+        CropRequest::Apply(rect) => rect,
+    };
+    let (Some(edit), Some(input)) = (&state.crop, project.input_dir()) else {
+        return;
+    };
+    let path = edit.path.clone();
+    let name_of = |p: &Path| {
+        p.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let name = name_of(&path);
+    match crate::crop::apply(&input, project.root.as_deref(), &path, rect) {
+        Ok(new) => {
+            state.crop = None;
+            let [_, _, w, h] = rect;
+            state.notice = Some(if new == path {
+                format!("Cropped {name} to {w} × {h}")
+            } else {
+                format!("Cropped {name} to {w} × {h} as {}", name_of(&new))
+            });
+            state.rescan = true;
+            if new != path {
+                select(state, Location::Input, new);
+            }
+        }
+        Err(e) => state.notice = Some(format!("Crop failed: {e}")),
     }
 }
 
@@ -6289,6 +6354,16 @@ fn channel_pixels(image: &Image, channels: Channels) -> Vec<u8> {
 }
 
 /// 2D canvas: the selected file's image with zoom, pan and tiling, see docs/features/canvas.md#2d.
+/// What the 2D canvas asks of the shell: see docs/features/crop.md.
+enum CropRequest {
+    /// Crop the shown image to this rectangle and save it.
+    Apply(crate::crop::Rect),
+    /// Cropping could not start.
+    Failed(String),
+}
+
+/// The 2D canvas; `croppable`: the image can be cropped, `crop` is its crop while cropping.
+#[allow(clippy::too_many_arguments)]
 fn canvas(
     ui: &mut Ui,
     rect: Rect,
@@ -6296,13 +6371,23 @@ fn canvas(
     view: &mut View,
     all_options: &mut HashMap<PathBuf, CanvasOptions>,
     vision: &mut Option<Vision>,
-) {
+    croppable: bool,
+    crop: &mut Option<crop::CropEdit>,
+) -> Option<CropRequest> {
     let Some(inspected) = shown_image(ui, rect, inspected) else {
-        return;
+        *crop = None;
+        return None;
     };
+    if !croppable
+        || crop
+            .as_ref()
+            .is_some_and(|c| c.path != inspected.path || c.stale())
+    {
+        *crop = None;
+    }
     let options = image_options(inspected, all_options);
     let (Some(preview), Some(pixels)) = (&inspected.preview, &inspected.pixels) else {
-        return;
+        return None;
     };
     let texture = match *vision {
         // As a color vision deficiency sees the shown channels.
@@ -6333,7 +6418,12 @@ fn canvas(
     };
 
     let ppp = ui.ctx().pixels_per_point();
-    let tiles = if options.tiled { 3.0 } else { 1.0 };
+    // Cropping shows the image once.
+    let tiles = if options.tiled && crop.is_none() {
+        3.0
+    } else {
+        1.0
+    };
     // Texels of everything shown: the image, or the 3 × 3 block.
     let texels = texture.size_vec2() * tiles;
     let fit = |view: &mut View| {
@@ -6428,6 +6518,15 @@ fn canvas(
         }
     }
 
+    let mut request = None;
+    if let Some(edit) = crop {
+        match crop::crop_view(ui, rect, shown, edit, &response) {
+            Some(crop::CropEnd::Apply(r)) => request = Some(CropRequest::Apply(r)),
+            Some(crop::CropEnd::Cancel) => *crop = None,
+            None => {}
+        }
+    }
+
     // Drawn last so they sit on top; their clicks apply next frame.
     if inspected.inspection.specimen {
         let seen = vision_tools(*vision);
@@ -6438,7 +6537,7 @@ fn canvas(
         if zoom_bar(ui, rect, view, fit) {
             ui.ctx().request_repaint();
         }
-        return;
+        return request;
     }
     let tile = [Tool {
         glyph: Glyph::Icon(Icon::Grid3x3),
@@ -6449,18 +6548,34 @@ fn canvas(
     let choices = channel_choices(&inspected.inspection);
     let channels = channel_tools(&choices, options.channels);
     let seen = vision_tools(*vision);
-    if let Some((group, button)) = toolbar(ui, rect, &[&tile, &channels, &seen]) {
+    let cropping = [Tool {
+        glyph: Glyph::Icon(Icon::Crop),
+        name: "Crop".into(),
+        on: crop.is_some(),
+        enabled: true,
+    }];
+    let mut groups: Vec<&[Tool]> = vec![&tile, &channels, &seen];
+    if croppable {
+        groups.push(&cropping);
+    }
+    if let Some((group, button)) = toolbar(ui, rect, &groups) {
         let options = all_options.entry(inspected.path.clone()).or_default();
         match group {
             0 => options.tiled = !options.tiled,
             1 => options.channels = choices[button].0,
-            _ => toggle_vision(vision, button),
+            2 => toggle_vision(vision, button),
+            _ if crop.is_some() => *crop = None,
+            _ => match crop::CropEdit::start(&inspected.path) {
+                Ok(edit) => *crop = Some(edit),
+                Err(e) => request = Some(CropRequest::Failed(e)),
+            },
         }
         ui.ctx().request_repaint();
     }
     if zoom_bar(ui, rect, view, fit) {
         ui.ctx().request_repaint();
     }
+    request
 }
 
 /// 3D canvas: the image on a rotating shape rendered by [`preview3d`] under this

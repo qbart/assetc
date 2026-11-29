@@ -39,13 +39,23 @@ pub fn read(path: &Path) -> Result<(Image, Channels), String> {
 /// Decodes a file to RGBA8: gray as R = G = B, a missing alpha 255, 16 bits rounded to 8. Its
 /// format comes from its first bytes; a TGA (no signature) from `extension`.
 pub fn decode(bytes: &[u8], extension: &str) -> Result<(Image, Channels), String> {
-    let format = match FileFormat::detect(bytes) {
+    to_rgba8(&decode_file(bytes, extension)?.1)
+}
+
+/// The file's format: from its first bytes; a TGA (no signature) from `extension`.
+pub fn file_format(bytes: &[u8], extension: &str) -> Result<FileFormat, String> {
+    match FileFormat::detect(bytes) {
         Some(f) if f != FileFormat::Tga => Some(f),
         detected => FileFormat::from_extension(extension).or(detected),
     }
-    .ok_or("not an image file assetc reads")?;
+    .ok_or_else(|| "not an image file assetc reads".into())
+}
+
+/// Decodes a file as stored (its own pixel format), with the format it was in.
+pub fn decode_file(bytes: &[u8], extension: &str) -> Result<(FileFormat, file::Image), String> {
+    let format = file_format(bytes, extension)?;
     let image = file::decode_as(format, bytes).map_err(|e| e.to_string())?;
-    to_rgba8(&image)
+    Ok((format, image))
 }
 
 /// A 16-bit value as 8 bits.

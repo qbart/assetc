@@ -93,10 +93,11 @@ pub enum Icon {
     Network,
     Undo2,
     Redo2,
+    Crop,
 }
 
 // Same order as `Icon`.
-const SVGS: [(&str, &str); 88] = [
+const SVGS: [(&str, &str); 89] = [
     ("aperture", include_str!("../assets/icons/aperture.svg")),
     ("box", include_str!("../assets/icons/box.svg")),
     (
@@ -257,6 +258,7 @@ const SVGS: [(&str, &str); 88] = [
     ("network", include_str!("../assets/icons/network.svg")),
     ("undo-2", include_str!("../assets/icons/undo-2.svg")),
     ("redo-2", include_str!("../assets/icons/redo-2.svg")),
+    ("crop", include_str!("../assets/icons/crop.svg")),
 ];
 
 // Rendered white so `Image::tint` can color them.
