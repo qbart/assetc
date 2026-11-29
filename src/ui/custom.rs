@@ -1024,7 +1024,7 @@ pub fn canvas_custom_3d(
         state: s.shader.state.with(edit.edit.state),
         images: edit.preview_images.clone(),
     });
-    super::view_3d(ui, rect, preview, true);
+    super::view_3d(ui, rect, preview);
     let shapes = super::shape_tools(preview.material_shape());
     let seen = super::vision_tools(*vision);
     match super::toolbar(ui, rect, &[&shapes, &seen]) {

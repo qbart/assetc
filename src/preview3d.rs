@@ -112,7 +112,7 @@ impl Shape {
     }
 }
 
-/// Orbit camera around the shape's center.
+/// Orbit camera around a target, see docs/features/canvas.md#camera.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Orbit {
     /// Radians around the vertical axis.
@@ -120,6 +120,11 @@ pub struct Orbit {
     /// Radians above the horizon.
     pub pitch: f32,
     pub distance: f32,
+    /// The point looked at and orbited around.
+    pub target: Vec3,
+    /// The axis view shown (axis 0 X, 1 Y, 2 Z; from its positive side), orthographic;
+    /// `None`: perspective.
+    pub axis: Option<(usize, bool)>,
 }
 
 impl Default for Orbit {
@@ -128,6 +133,8 @@ impl Default for Orbit {
             yaw: 30f32.to_radians(),
             pitch: 20f32.to_radians(),
             distance: 3.5,
+            target: Vec3::ZERO,
+            axis: None,
         }
     }
 }
@@ -135,19 +142,28 @@ impl Default for Orbit {
 impl Orbit {
     const PITCH_LIMIT: f32 = 85.0;
     const DISTANCE: std::ops::RangeInclusive<f32> = 1.5..=10.0;
+    /// How far behind the target an orthographic camera stands, so nothing is behind it.
+    const ORTHO_BACK: f32 = 100.0;
+    /// The numpad's orbit step.
+    pub const STEP_DEGREES: f32 = 15.0;
 
     /// Drag by `delta` points: 0.3° per point, dragging right/down turns the view right/up.
     pub fn drag(&mut self, delta: Vec2) {
-        let step = 0.3f32.to_radians();
-        let limit = Self::PITCH_LIMIT.to_radians();
-        self.yaw -= delta.x * step;
-        // A view from straight above or below drags back within the limit.
-        let limit = limit.max(self.pitch.abs());
-        self.pitch = (self.pitch + delta.y * step).clamp(-limit, limit);
+        self.turn(delta * 0.3);
     }
 
-    /// Looks along world axis `axis` (0 X, 1 Y, 2 Z) toward the center from its `positive` or
-    /// negative side; see docs/features/canvas.md#orientation-gizmo.
+    /// Orbits by `degrees` (yaw, pitch): +x moves the camera left, +y up. Leaves an axis view.
+    pub fn turn(&mut self, degrees: Vec2) {
+        let limit = Self::PITCH_LIMIT.to_radians();
+        self.yaw -= degrees.x.to_radians();
+        // A view from straight above or below turns back within the limit.
+        let limit = limit.max(self.pitch.abs());
+        self.pitch = (self.pitch + degrees.y.to_radians()).clamp(-limit, limit);
+        self.axis = None;
+    }
+
+    /// Looks along world axis `axis` (0 X, 1 Y, 2 Z) toward the target from its `positive` or
+    /// negative side, orthographic; see docs/features/canvas.md#camera.
     pub fn look_from(&mut self, axis: usize, positive: bool) {
         let side = if positive { 1.0 } else { -1.0 };
         let (yaw, pitch) = match axis {
@@ -156,6 +172,19 @@ impl Orbit {
             _ => (if positive { 0.0 } else { 180.0 }, 0.0),
         };
         (self.yaw, self.pitch) = (yaw.to_radians(), pitch.to_radians());
+        self.axis = Some((axis, positive));
+    }
+
+    /// Looks from the opposite side: an axis view's other side, else yaw + 180° and the pitch
+    /// mirrored.
+    pub fn flip(&mut self) {
+        match self.axis {
+            Some((axis, positive)) => self.look_from(axis, !positive),
+            None => {
+                self.yaw += std::f32::consts::PI;
+                self.pitch = -self.pitch;
+            }
+        }
     }
 
     /// Divides the distance by `factor` (> 1 moves closer).
@@ -164,11 +193,56 @@ impl Orbit {
             (self.distance / factor).clamp(*Self::DISTANCE.start(), *Self::DISTANCE.end());
     }
 
-    pub fn transform(&self) -> Transform {
+    /// Moves the target by `delta` points across a view `height` points tall, so the scene at
+    /// the target's depth follows the pointer.
+    pub fn pan(&mut self, delta: Vec2, height: f32) {
+        let per_point = self.view_height() / height.max(1.0);
+        let rotation = self.rotation();
+        self.target -= rotation * Vec3::new(delta.x, -delta.y, 0.0) * per_point;
+    }
+
+    /// Orthographic (an axis view).
+    pub fn ortho(&self) -> bool {
+        self.axis.is_some()
+    }
+
+    /// The height seen at the target, in units: the orthographic view's height.
+    pub fn view_height(&self) -> f32 {
+        2.0 * self.distance * (FOV_DEGREES.to_radians() / 2.0).tan()
+    }
+
+    fn rotation(&self) -> Quat {
         // Turned rather than aimed, so straight above or below has an up direction too.
-        let rotation = Quat::from_euler(EulerRot::YXZ, self.yaw, -self.pitch, 0.0);
-        Transform::from_translation(rotation * Vec3::new(0.0, 0.0, self.distance))
+        Quat::from_euler(EulerRot::YXZ, self.yaw, -self.pitch, 0.0)
+    }
+
+    pub fn transform(&self) -> Transform {
+        let rotation = self.rotation();
+        let back = if self.ortho() {
+            Self::ORTHO_BACK
+        } else {
+            self.distance
+        };
+        Transform::from_translation(self.target + rotation * Vec3::new(0.0, 0.0, back))
             .with_rotation(rotation)
+    }
+
+    /// The camera's projection; `perspective` forces one (environment maps).
+    pub fn projection(&self, perspective: bool) -> Projection {
+        if self.ortho() && !perspective {
+            Projection::Orthographic(OrthographicProjection {
+                scaling_mode: bevy::camera::ScalingMode::FixedVertical {
+                    viewport_height: self.view_height(),
+                },
+                far: Self::ORTHO_BACK * 2.0,
+                ..OrthographicProjection::default_3d()
+            })
+        } else {
+            Projection::Perspective(PerspectiveProjection {
+                fov: FOV_DEGREES.to_radians(),
+                ..default()
+            })
+        }
     }
 }
 
@@ -190,6 +264,9 @@ pub struct Preview3d {
     /// Shape for environment maps, kept apart from `shape`; `None` is Sphere.
     pub environment_shape: Option<Shape>,
     pub orbit: Orbit,
+    /// Numpad digits pressed this frame (the keypad's, whatever Num Lock says), written before
+    /// the UI runs; see docs/features/canvas.md#3d-controls.
+    pub numpad: Vec<u8>,
     /// Being orbited: auto-rotation pauses.
     pub dragging: bool,
     /// A new texture to show, taken by [`sync`].
@@ -326,8 +403,10 @@ pub struct PaintRay {
     pub dir: Vec3,
     /// The camera's view direction, unit length, to measure depth along.
     pub forward: Vec3,
-    /// The brush's radius in world units at depth 1.
+    /// The brush's radius in world units at depth 1 (in an orthographic view: at any depth).
     pub radius: f32,
+    /// Orthographic: the radius does not grow with depth.
+    pub parallel: bool,
     pub hardness: f32,
     pub strength: f32,
     pub target: crate::texture_paint::Target,
@@ -803,10 +882,7 @@ fn setup(
             },
             // Colors as stored, like the 2D view.
             bevy::render::view::Tonemapping::None,
-            Projection::Perspective(PerspectiveProjection {
-                fov: FOV_DEGREES.to_radians(),
-                ..default()
-            }),
+            Orbit::default().projection(true),
             Orbit::default().transform(),
         ))
         .with_child((
@@ -849,14 +925,14 @@ fn sync(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut ambient: ResMut<GlobalAmbientLight>,
-    mut camera: Single<(Entity, &mut Camera, &mut Transform), With<PreviewCamera>>,
+    mut camera: Single<(Entity, &mut Camera, &mut Transform, &mut Projection), With<PreviewCamera>>,
     mut overlay: Query<&mut Camera, (With<Camera2d>, Without<PreviewCamera>)>,
     mut shape: Single<ShapeQuery, ShapeFilter>,
     mut lights: Query<&mut Visibility, With<DirectionalLight>>,
     mut environment_on: Local<bool>,
 ) {
     let active = preview.viewport.is_some();
-    let (camera_entity, camera, camera_transform) = &mut *camera;
+    let (camera_entity, camera, camera_transform, projection) = &mut *camera;
     let camera_entity = *camera_entity;
     camera.is_active = active;
     camera.viewport = preview
@@ -867,6 +943,18 @@ fn sync(
             ..default()
         });
     **camera_transform = preview.orbit.transform();
+    let ortho = preview.orbit.ortho() && !preview.environment;
+    let height = preview.orbit.view_height();
+    let projection: &mut Projection = projection;
+    match projection {
+        Projection::Orthographic(o) if ortho => {
+            o.scaling_mode = bevy::camera::ScalingMode::FixedVertical {
+                viewport_height: height,
+            };
+        }
+        Projection::Perspective(_) if !ortho => {}
+        _ => *projection = preview.orbit.projection(preview.environment),
+    }
     // The overlay keeps the 3D image instead of clearing over it.
     for mut overlay in &mut overlay {
         overlay.clear_color = if active {
@@ -2976,7 +3064,11 @@ fn paint_dabs(
     let corners = |mesh: &PosedMesh, t: &[usize; 3]| {
         t.map(|i| mesh.world.get(i).copied().unwrap_or(Vec3::NAN))
     };
-    let depth = (center - ray.origin).dot(ray.forward).max(1e-4);
+    let depth = if ray.parallel {
+        1.0
+    } else {
+        (center - ray.origin).dot(ray.forward).max(1e-4)
+    };
     let radius = ray.radius * depth;
     let centers = canvas.dab_centers(center, radius);
     let strength = if ray.target.builds_up() {
@@ -3185,5 +3277,82 @@ mod tests {
         assert!((orbit.pitch - 90f32.to_radians()).abs() < 1e-5);
         orbit.drag(Vec2::new(0.0, -100.0));
         assert!(orbit.pitch < 85f32.to_radians());
+    }
+
+    #[test]
+    fn axis_views_are_orthographic_until_orbited() {
+        let mut orbit = Orbit::default();
+        assert!(!orbit.ortho());
+        orbit.look_from(0, true);
+        assert!(orbit.ortho());
+        assert!(matches!(
+            orbit.projection(false),
+            Projection::Orthographic(_)
+        ));
+        // Environment maps stay perspective.
+        assert!(matches!(orbit.projection(true), Projection::Perspective(_)));
+        // Zooming and panning keep the axis view; the ortho camera stands far back.
+        orbit.dolly(2.0);
+        orbit.pan(Vec2::new(5.0, 5.0), 100.0);
+        assert_eq!(orbit.axis, Some((0, true)));
+        let t = orbit.transform();
+        assert!((t.translation - orbit.target).length() > 50.0);
+        // Opposite side, still orthographic.
+        orbit.flip();
+        assert_eq!(orbit.axis, Some((0, false)));
+        assert!((orbit.transform().forward().as_vec3() - Vec3::X).length() < 1e-4);
+        // Orbiting returns to perspective.
+        orbit.turn(Vec2::new(Orbit::STEP_DEGREES, 0.0));
+        assert_eq!(orbit.axis, None);
+        assert!(matches!(
+            orbit.projection(false),
+            Projection::Perspective(_)
+        ));
+    }
+
+    #[test]
+    fn flipping_a_free_view_mirrors_it_through_the_target() {
+        let mut orbit = Orbit {
+            target: Vec3::new(1.0, 2.0, 3.0),
+            ..Orbit::default()
+        };
+        let before = orbit.transform().translation - orbit.target;
+        orbit.flip();
+        let after = orbit.transform().translation - orbit.target;
+        assert!((before + after).length() < 1e-4, "{before} {after}");
+        assert!(!orbit.ortho());
+    }
+
+    #[test]
+    fn numpad_steps_orbit_like_blender() {
+        // From the front (+Z), orbiting left moves the camera to -X, up moves it up.
+        let mut orbit = Orbit::default();
+        orbit.look_from(2, true);
+        orbit.turn(Vec2::new(Orbit::STEP_DEGREES, 0.0));
+        let p = orbit.transform().translation;
+        assert!(p.x < 0.0 && p.y.abs() < 1e-4, "{p}");
+        assert!((orbit.yaw.to_degrees() + 15.0).abs() < 1e-4);
+        orbit.turn(Vec2::new(0.0, Orbit::STEP_DEGREES));
+        assert!(orbit.transform().translation.y > 0.0);
+    }
+
+    #[test]
+    fn panning_moves_the_target_with_the_pointer() {
+        let mut orbit = Orbit::default();
+        let before = orbit.transform();
+        // Dragging right by a view's height moves the scene right by the view's height.
+        orbit.pan(Vec2::new(100.0, 0.0), 100.0);
+        let moved = orbit.target;
+        assert!((moved + before.right().as_vec3() * orbit.view_height()).length() < 1e-4);
+        // The camera keeps its place relative to the target.
+        let after = orbit.transform();
+        assert!(
+            ((after.translation - orbit.target) - before.translation).length() < 1e-4,
+            "{after:?}"
+        );
+        // Dragging down moves the scene down: the target up.
+        let mut orbit = Orbit::default();
+        orbit.pan(Vec2::new(0.0, 10.0), 100.0);
+        assert!(orbit.target.dot(before.up().as_vec3()) > 0.0);
     }
 }

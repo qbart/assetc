@@ -966,8 +966,26 @@ fn shell(
     mut exit: MessageWriter<AppExit>,
     mut logo: Local<Option<egui::TextureHandle>>,
     mut preview3d: ResMut<Preview3d>,
+    keys: Res<ButtonInput<KeyCode>>,
 ) -> Result {
     let ctx = contexts.ctx_mut()?.clone();
+    preview3d.numpad = [
+        KeyCode::Numpad0,
+        KeyCode::Numpad1,
+        KeyCode::Numpad2,
+        KeyCode::Numpad3,
+        KeyCode::Numpad4,
+        KeyCode::Numpad5,
+        KeyCode::Numpad6,
+        KeyCode::Numpad7,
+        KeyCode::Numpad8,
+        KeyCode::Numpad9,
+    ]
+    .into_iter()
+    .zip(0u8..)
+    .filter(|(key, _)| keys.just_pressed(*key))
+    .map(|(_, digit)| digit)
+    .collect();
     let logo = logo.get_or_insert_with(|| {
         theme::apply(&ctx);
         egui_extras::install_image_loaders(&ctx);
@@ -6471,7 +6489,7 @@ fn canvas_3d(
         });
         inspected.uploaded_3d = Some(options.channels);
     }
-    view_3d(ui, rect, preview, true);
+    view_3d(ui, rect, preview);
 
     let shapes = shape_tools(preview.shape);
     let choices = channel_choices(&inspected.inspection);
@@ -6519,7 +6537,7 @@ fn canvas_lut(
                 *uploaded_color_cube = true;
             }
             preview.colors = true;
-            view_3d(ui, rect, preview, true);
+            view_3d(ui, rect, preview);
             // Holding Space shows Before, whatever the toolbar says.
             let held =
                 !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_down(egui::Key::Space));
@@ -6763,7 +6781,7 @@ fn canvas_environment(
         inspected.uploaded_cubemap = true;
     }
     preview.environment = true;
-    view_3d(ui, rect, preview, true);
+    view_3d(ui, rect, preview);
     let shapes = shape_tools(preview.environment_shape());
     let seen = vision_tools(*vision);
     match toolbar(ui, rect, &[&shapes, &seen]) {
@@ -6824,7 +6842,7 @@ fn canvas_compiled_mesh(
     // Meshlets exist only for LOD 0.
     let available = |overlay: MeshOverlay| lod == 0 || !overlay.of_meshlets();
     preview.overlays = std::array::from_fn(|i| overlays[i] && available(MeshOverlay::ALL[i]));
-    view_3d(ui, rect, preview, true);
+    view_3d(ui, rect, preview);
     let tools: Vec<Tool> = MeshDisplay::ALL
         .into_iter()
         .map(|mode| Tool {
@@ -7459,11 +7477,15 @@ fn canvas_model(
         tools.drag = None;
     }
 
-    // A press on a handle drags it instead of orbiting the camera; so does painting.
+    // A press on a handle drags it; the orientation gizmo takes the pointer over it.
     let pointer = ui.input(|i| i.pointer.latest_pos());
     let hovered = match (&tools.drag, &handles, pointer) {
         (Some(drag), _, _) => Some(drag.handle),
-        (None, Some(handles), Some(p)) if rect.contains(p) => handles.hit(p),
+        (None, Some(handles), Some(p))
+            if rect.contains(p) && !orientation_area(rect).contains(p) =>
+        {
+            handles.hit(p)
+        }
         _ => None,
     };
     let mut pressed = false;
@@ -7475,7 +7497,7 @@ fn canvas_model(
         pressed = true;
     }
     let grabbing = tools.drag.is_some();
-    let response = view_3d(ui, rect, preview, !grabbing && !painting && !drawing);
+    let response = view_3d(ui, rect, preview);
     if let Some(drag) = &mut tools.drag {
         let (down, delta) = ui.input(|i| (i.pointer.primary_down(), i.pointer.delta()));
         // The press's frame moves nothing: its delta led the pointer to the handle.
@@ -7631,6 +7653,7 @@ fn canvas_model(
             dir,
             forward,
             radius: brush.size * camera.world_per_point(camera.position() + forward),
+            parallel: preview.orbit.ortho(),
             hardness: brush.hardness,
             strength: brush.strength,
             target,
@@ -7949,14 +7972,13 @@ fn canvas_model(
     let painter = ui.painter_at(rect);
     if let Some(edit) = &edit {
         // The chosen region's outline; the colors are drawn by the 3D view.
-        let eye = camera.position();
         let mut outlines = Vec::new();
         for (r, corners) in &preview.region_triangles {
             let Some(region) = edit.edit.regions.get(*r) else {
                 continue;
             };
             let [a, b, c] = *corners;
-            if (b - a).cross(c - a).dot(eye - a) <= 0.0 {
+            if (b - a).cross(c - a).dot(camera.toward_eye(a)) <= 0.0 {
                 continue;
             }
             let Some(points) = corners
@@ -10722,13 +10744,13 @@ fn paint_fields(
         paint.farthest = [0.0; 4];
     }
     ui.weak(if paint.mode == Mode::Distance {
-        "Click or drag on the model to set the point distances are measured from. Right drag \
+        "Click or drag on the model to set the point distances are measured from. Middle drag \
          orbits."
     } else if paint.mode == Mode::Weights {
         "Hold or drag on the model to build weight up; go slower or over it again for more. \
-         Shift + drag takes it away. Right drag orbits."
+         Shift + drag takes it away. Middle drag orbits."
     } else {
-        "Drag on the model to paint or erase. Shift + drag does the other. Right drag orbits."
+        "Drag on the model to paint or erase. Shift + drag does the other. Middle drag orbits."
     });
     failed
 }
@@ -11159,7 +11181,9 @@ fn region_fields(
             region.triangles.clear();
         }
     });
-    ui.weak("Drag on the model to paint or erase. Shift + drag does the other. Right drag orbits.");
+    ui.weak(
+        "Drag on the model to paint or erase. Shift + drag does the other. Middle drag orbits.",
+    );
 }
 
 /// Three drag fields side by side.
@@ -11198,9 +11222,9 @@ fn vec3_row(
     });
 }
 
-/// Shows the 3D preview in `rect` and handles orbit input; `orbit` off leaves left drags to
-/// something else (right drags still orbit). See docs/features/canvas.md#3d-controls.
-fn view_3d(ui: &mut Ui, rect: Rect, preview: &mut Preview3d, orbit: bool) -> Response {
+/// Shows the 3D preview in `rect` and handles the camera's input; the returned response is
+/// the canvas' (left button: selecting, painting). See docs/features/canvas.md#3d-controls.
+fn view_3d(ui: &mut Ui, rect: Rect, preview: &mut Preview3d) -> Response {
     let ppp = ui.ctx().pixels_per_point();
     let min = (rect.min.to_vec2() * ppp).round();
     let size = (rect.size() * ppp).round().max(Vec2::splat(1.0));
@@ -11210,37 +11234,90 @@ fn view_3d(ui: &mut Ui, rect: Rect, preview: &mut Preview3d, orbit: bool) -> Res
     ));
 
     let response = ui.interact(rect, ui.id().with("canvas_3d"), Sense::click_and_drag());
+    let to_vec = |d: Vec2| bevy::math::Vec2::new(d.x, d.y);
     if response.double_clicked() {
         preview.orbit = Orbit::default();
-    } else if (orbit && response.dragged_by(PointerButton::Primary))
-        || response.dragged_by(PointerButton::Secondary)
-    {
+    } else if response.dragged_by(PointerButton::Middle) {
         let delta = response.drag_delta();
-        preview.orbit.drag(bevy::math::Vec2::new(delta.x, delta.y));
+        if ui.input(|i| i.modifiers.shift) {
+            preview.orbit.pan(to_vec(delta), rect.height());
+        } else {
+            preview.orbit.drag(to_vec(delta));
+        }
         preview.dragging = true;
     }
-    if response.hovered() {
+    let gizmo = orientation_gizmo(ui, rect, &mut preview.orbit);
+    if gizmo.dragged {
+        preview.dragging = true;
+    }
+    if response.hovered() || gizmo.hovered {
         let (notches, pinch) = ui.input(|i| (wheel_notches(i), i.zoom_delta()));
         let factor = pinch * WHEEL_ZOOM.powf(notches);
         if factor != 1.0 {
             preview.orbit.dolly(factor);
         }
     }
-    orientation_gizmo(ui, rect, &mut preview.orbit);
+    if ui.rect_contains_pointer(rect) && ui.memory(|m| m.focused().is_none()) {
+        let step = Orbit::STEP_DEGREES;
+        for digit in std::mem::take(&mut preview.numpad) {
+            let orbit = &mut preview.orbit;
+            match digit {
+                1 => orbit.look_from(0, true),
+                3 => orbit.look_from(1, true),
+                7 => orbit.look_from(2, true),
+                9 => orbit.flip(),
+                4 => orbit.turn(bevy::math::Vec2::new(step, 0.0)),
+                6 => orbit.turn(bevy::math::Vec2::new(-step, 0.0)),
+                8 => orbit.turn(bevy::math::Vec2::new(0.0, step)),
+                2 => orbit.turn(bevy::math::Vec2::new(0.0, -step)),
+                _ => {}
+            }
+        }
+    }
     response
 }
 
+/// What the orientation gizmo did with the pointer this frame.
+struct GizmoInput {
+    /// The pointer is over its circle.
+    hovered: bool,
+    /// It is being dragged (orbiting).
+    dragged: bool,
+}
+
+/// The gizmo's area in a canvas `rect`.
+fn orientation_area(rect: Rect) -> Rect {
+    Rect::from_min_size(pos2(rect.left() + 8.0, rect.top() + 8.0), vec2(64.0, 64.0))
+}
+
 /// World axes as seen from the orbit camera, see docs/features/canvas.md#orientation-gizmo.
-fn orientation_gizmo(ui: &Ui, rect: Rect, orbit: &mut Orbit) {
+fn orientation_gizmo(ui: &Ui, rect: Rect, orbit: &mut Orbit) -> GizmoInput {
     use bevy::math::Vec3;
-    const SIZE: f32 = 64.0;
     const LENGTH: f32 = 22.0;
-    let area = Rect::from_min_size(pos2(rect.left() + 8.0, rect.top() + 8.0), vec2(SIZE, SIZE));
+    let area = orientation_area(rect);
     let center = area.center();
+    let radius = area.width() / 2.0;
+
+    // The circle takes the pointer: a drag orbits, a click on a dot looks along its axis.
+    let response = ui.interact(
+        area,
+        ui.id().with("orientation_gizmo"),
+        Sense::click_and_drag(),
+    );
+    let pointer = ui.input(|i| i.pointer.hover_pos());
+    let over = pointer.is_some_and(|p| (p - center).length() <= radius);
+    let dragged = response.dragged_by(PointerButton::Primary);
+    let gizmo_hovered = response.hovered();
+    if dragged {
+        let delta = response.drag_delta();
+        orbit.drag(bevy::math::Vec2::new(delta.x, delta.y));
+    }
+
     let painter = ui.painter_at(rect);
-    painter.circle_filled(center, SIZE / 2.0, BG_BAR.gamma_multiply(0.7));
+    let opacity = if over || dragged { 1.0 } else { 0.7 };
+    painter.circle_filled(center, radius, BG_BAR.gamma_multiply(opacity));
     let to_view = orbit.transform().rotation.inverse();
-    // (screen offset, depth toward the camera, color, letter of a positive axis, axis, sign)
+    // (screen offset, depth toward the camera, color, letter, axis, positive)
     let mut marks = Vec::new();
     for (index, (axis, color, letter)) in [
         (Vec3::X, CHANNEL_R, "X"),
@@ -11250,7 +11327,7 @@ fn orientation_gizmo(ui: &Ui, rect: Rect, orbit: &mut Orbit) {
     .into_iter()
     .enumerate()
     {
-        for (sign, letter) in [(1.0, Some(letter)), (-1.0, None)] {
+        for sign in [1.0, -1.0] {
             let v = to_view * (axis * sign);
             marks.push((
                 vec2(v.x, -v.y) * LENGTH,
@@ -11264,53 +11341,69 @@ fn orientation_gizmo(ui: &Ui, rect: Rect, orbit: &mut Orbit) {
     }
     // Farthest first, so nearer marks cover them.
     marks.sort_by(|a, b| a.1.total_cmp(&b.1));
-    // A click on a dot looks along its axis; the nearest dot wins.
-    let pointer = ui.input(|i| i.pointer.hover_pos());
-    let hovered = pointer.and_then(|p| {
+    // The nearest dot within 8 px of the pointer.
+    let hovered = pointer.filter(|_| !dragged).and_then(|p| {
         marks
             .iter()
             .map(|m| (m, (center + m.0 - p).length()))
             .filter(|(_, d)| *d <= 8.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(m, _)| (m.4, m.5, center + m.0))
+            .map(|(m, _)| (m.4, m.5))
     });
-    if let Some((axis, positive, at)) = hovered {
-        let sign = if positive { "+" } else { "−" };
-        let name = ["X", "Y", "Z"][axis];
-        let dot = ui.interact(
-            Rect::from_center_size(at, vec2(16.0, 16.0)),
-            ui.id().with("orientation_dot"),
-            Sense::click(),
-        );
-        let dot = dot
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(format!("View from {sign}{name}"));
-        if dot.clicked() {
-            orbit.look_from(axis, positive);
+    match hovered {
+        Some((axis, positive)) => {
+            let sign = if positive { "+" } else { "−" };
+            let response = response
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(format!("View from {sign}{}", ["X", "Y", "Z"][axis]));
+            if response.clicked() {
+                if orbit.axis == Some((axis, positive)) {
+                    orbit.flip();
+                } else {
+                    orbit.look_from(axis, positive);
+                }
+            }
         }
+        None if dragged => {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
+        None if over => {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        }
+        None => {}
     }
     for (offset, _, color, letter, axis, positive) in marks {
         let end = center + offset;
-        if hovered.is_some_and(|h| (h.0, h.1) == (axis, positive)) {
-            let radius = if letter.is_some() { 9.0 } else { 6.0 };
-            painter.circle_stroke(end, radius, Stroke::new(1.0, TEXT));
+        if hovered == Some((axis, positive)) {
+            let ring = if positive { 9.0 } else { 8.0 };
+            painter.circle_stroke(end, ring, Stroke::new(1.0, TEXT));
         }
-        match letter {
-            Some(letter) => {
-                painter.line_segment([center, end], Stroke::new(2.0, color));
-                painter.circle_filled(end, 7.0, color);
-                painter.text(
-                    end,
-                    Align2::CENTER_CENTER,
-                    letter,
-                    FontId::proportional(10.0),
-                    BG_BAR,
-                );
-            }
-            None => {
-                painter.circle_filled(end, 4.0, color.gamma_multiply(0.5));
-            }
+        if positive {
+            painter.line_segment([center, end], Stroke::new(2.0, color));
+            painter.circle_filled(end, 7.0, color);
+            painter.text(
+                end,
+                Align2::CENTER_CENTER,
+                letter,
+                FontId::proportional(10.0),
+                BG_BAR,
+            );
+        } else {
+            painter.line_segment([center, end], Stroke::new(1.0, color.gamma_multiply(0.5)));
+            painter.circle_filled(end, 6.0, BG_BAR);
+            painter.circle_stroke(end, 6.0, Stroke::new(1.5, color));
+            painter.text(
+                end,
+                Align2::CENTER_CENTER,
+                letter,
+                FontId::proportional(9.0),
+                color,
+            );
         }
+    }
+    GizmoInput {
+        hovered: over || gizmo_hovered,
+        dragged,
     }
 }
 

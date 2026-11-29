@@ -795,7 +795,7 @@ pub fn canvas_material(
         inspected.uploaded_cubemap = true;
     }
     preview.environment = light.is_some() && inspected.cubemap.is_some();
-    view_3d(ui, rect, preview, true);
+    view_3d(ui, rect, preview);
 
     let shapes = shape_tools(preview.material_shape());
     let seen = vision_tools(*vision);

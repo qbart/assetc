@@ -44,6 +44,8 @@ pub struct ViewCamera {
     camera: Transform,
     to_view: Affine3A,
     tan_half: f32,
+    /// Orthographic: the view's half height in units.
+    ortho: Option<f32>,
 }
 
 impl ViewCamera {
@@ -54,6 +56,17 @@ impl ViewCamera {
             to_view: camera.compute_affine().inverse(),
             camera,
             tan_half: (FOV_DEGREES.to_radians() / 2.0).tan(),
+            ortho: orbit.ortho().then(|| orbit.view_height() / 2.0),
+        }
+    }
+
+    /// The view-space point at canvas offset (x, y) in -1..1 at depth 1 (perspective) or on
+    /// the camera's plane (orthographic).
+    fn view_point(&self, x: f32, y: f32) -> Vec3 {
+        let aspect = self.rect.width() / self.rect.height().max(1.0);
+        match self.ortho {
+            Some(half) => Vec3::new(x * half * aspect, y * half, 0.0),
+            None => Vec3::new(x * self.tan_half * aspect, y * self.tan_half, -1.0),
         }
     }
 
@@ -64,10 +77,13 @@ impl ViewCamera {
             return None;
         }
         let aspect = self.rect.width() / self.rect.height().max(1.0);
-        let (x, y) = (
-            v.x / (-v.z * self.tan_half * aspect),
-            v.y / (-v.z * self.tan_half),
-        );
+        let (x, y) = match self.ortho {
+            Some(half) => (v.x / (half * aspect), v.y / half),
+            None => (
+                v.x / (-v.z * self.tan_half * aspect),
+                v.y / (-v.z * self.tan_half),
+            ),
+        };
         let c = self.rect.center();
         Some(pos2(
             c.x + x * self.rect.width() / 2.0,
@@ -77,15 +93,20 @@ impl ViewCamera {
 
     /// The ray through canvas point `p`: origin and unit direction, in world space.
     pub fn ray(&self, p: Pos2) -> (Vec3, Vec3) {
-        let aspect = self.rect.width() / self.rect.height().max(1.0);
         let c = self.rect.center();
         let x = (p.x - c.x) / (self.rect.width() / 2.0);
         let y = -(p.y - c.y) / (self.rect.height() / 2.0);
-        let view = Vec3::new(x * self.tan_half * aspect, y * self.tan_half, -1.0);
-        (
-            self.camera.translation,
-            (self.camera.rotation * view).normalize(),
-        )
+        let view = self.view_point(x, y);
+        match self.ortho {
+            Some(_) => (
+                self.camera.translation + self.camera.rotation * view,
+                self.camera.rotation * Vec3::NEG_Z,
+            ),
+            None => (
+                self.camera.translation,
+                (self.camera.rotation * view).normalize(),
+            ),
+        }
     }
 
     /// Where the camera is, in world space.
@@ -93,8 +114,20 @@ impl ViewCamera {
         self.camera.translation
     }
 
+    /// The direction from `p` toward the camera (not normalized): to the eye in perspective,
+    /// backward along the view orthographically.
+    pub fn toward_eye(&self, p: Vec3) -> Vec3 {
+        match self.ortho {
+            Some(_) => self.camera.rotation * Vec3::Z,
+            None => self.camera.translation - p,
+        }
+    }
+
     /// World units per canvas point across the view at `p`'s depth.
     pub fn world_per_point(&self, p: Vec3) -> f32 {
+        if let Some(half) = self.ortho {
+            return 2.0 * half / self.rect.height().max(1.0);
+        }
         let depth = -self.to_view.transform_point3(p).z;
         2.0 * depth.max(1e-4) * self.tan_half / self.rect.height().max(1.0)
     }
@@ -579,5 +612,27 @@ mod tests {
             local(&locator).to_scale_rotation_translation().1,
             Quat::IDENTITY
         );
+    }
+
+    #[test]
+    fn orthographic_rays_are_parallel() {
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 200.0));
+        let mut orbit = Orbit::default();
+        orbit.look_from(2, true);
+        let camera = ViewCamera::new(rect, &orbit);
+        let center = camera.project(Vec3::ZERO).unwrap();
+        assert!(near(center.x, 200.0) && near(center.y, 100.0), "{center:?}");
+        // Size does not change with depth.
+        let s = camera.world_per_point(Vec3::ZERO);
+        assert!(near(s, orbit.view_height() / 200.0));
+        assert!(near(camera.world_per_point(Vec3::Z), s));
+        let a = camera.project(Vec3::X * 10.0 * s).unwrap();
+        let b = camera.project(Vec3::new(10.0 * s, 0.0, 1.0)).unwrap();
+        assert!(near(a.x, 210.0) && near(b.x, 210.0), "{a:?} {b:?}");
+        // Rays go along the view through the point they start beside.
+        let (origin, dir) = camera.ray(a);
+        assert!((dir - Vec3::NEG_Z).length() < 1e-5);
+        assert!(near(origin.x, 10.0 * s) && near(origin.y, 0.0));
+        assert!((camera.toward_eye(Vec3::ONE) - Vec3::Z).length() < 1e-5);
     }
 }
