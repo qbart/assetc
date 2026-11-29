@@ -915,6 +915,13 @@ fn setup(
     });
 }
 
+/// The part of a viewport at `position` of `size` that lies inside a `window` (all physical
+/// pixels); `None` when nothing does.
+fn fit_viewport(position: UVec2, size: UVec2, window: UVec2) -> Option<(UVec2, UVec2)> {
+    let end = (position.saturating_add(size)).min(window);
+    (end.x > position.x && end.y > position.y).then(|| (position, end - position))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn sync(
     mut commands: Commands,
@@ -930,18 +937,23 @@ fn sync(
     mut shape: Single<ShapeQuery, ShapeFilter>,
     mut lights: Query<&mut Visibility, With<DirectionalLight>>,
     mut environment_on: Local<bool>,
+    window: Option<Single<&Window, With<bevy::window::PrimaryWindow>>>,
 ) {
-    let active = preview.viewport.is_some();
+    // The UI's rect is from its last layout; after the window shrinks it can reach past the
+    // window, which the renderer refuses.
+    let window = window.map(|w| w.physical_size()).unwrap_or(UVec2::MAX);
+    let viewport = preview
+        .viewport
+        .and_then(|(position, size)| fit_viewport(position, size, window));
+    let active = viewport.is_some();
     let (camera_entity, camera, camera_transform, projection) = &mut *camera;
     let camera_entity = *camera_entity;
     camera.is_active = active;
-    camera.viewport = preview
-        .viewport
-        .map(|(physical_position, physical_size)| Viewport {
-            physical_position,
-            physical_size,
-            ..default()
-        });
+    camera.viewport = viewport.map(|(physical_position, physical_size)| Viewport {
+        physical_position,
+        physical_size,
+        ..default()
+    });
     **camera_transform = preview.orbit.transform();
     let ortho = preview.orbit.ortho() && !preview.environment;
     let height = preview.orbit.view_height();
@@ -3354,5 +3366,17 @@ mod tests {
         let mut orbit = Orbit::default();
         orbit.pan(Vec2::new(0.0, 10.0), 100.0);
         assert!(orbit.target.dot(before.up().as_vec3()) > 0.0);
+    }
+
+    #[test]
+    fn viewports_stay_inside_the_window() {
+        let window = UVec2::new(2560, 1440);
+        // The crash: a layout from the maximized window after it shrank.
+        let fitted = fit_viewport(UVec2::new(520, 130), UVec2::new(3916, 2354), window);
+        assert_eq!(fitted, Some((UVec2::new(520, 130), UVec2::new(2040, 1310))));
+        let inside = (UVec2::new(10, 10), UVec2::new(100, 100));
+        assert_eq!(fit_viewport(inside.0, inside.1, window), Some(inside));
+        assert_eq!(fit_viewport(UVec2::new(2560, 0), UVec2::ONE, window), None);
+        assert_eq!(fit_viewport(UVec2::ZERO, UVec2::ONE, UVec2::ZERO), None);
     }
 }
