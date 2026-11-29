@@ -159,7 +159,8 @@ their own groups, see [`graph-layout.md`](graph-layout.md#toolbar)):
 - The toolbar takes the pointer like the zoom bar.
 
 The first group depends on the mode: **Tile** in 2D, **Shape** in 3D (see
-[3D](#3d)). The Channels group is the same in both.
+[3D](#3d)). The Channels group is the same in both. In 2D, an image source
+that can be cropped gets a last group, **Crop**, see [`crop.md`](crop.md).
 
 | Group    | Button | Icon                            | Kind   | Action                        |
 |----------|--------|---------------------------------|--------|-------------------------------|

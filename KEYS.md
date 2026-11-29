@@ -64,6 +64,16 @@ Active while the pointer is over the canvas (see
 | Right drag                             | Pan                              |
 | Double-click                           | Fit image to the canvas          |
 
+While cropping an image (see [`docs/features/crop.md`](docs/features/crop.md)):
+
+| Input                                  | Action                           |
+|----------------------------------------|----------------------------------|
+| Left drag on a handle or the border    | Move that corner or edge         |
+| Left drag inside the rectangle         | Move the rectangle               |
+| Left drag elsewhere                    | Draw a new rectangle             |
+| `Enter`                                | Apply the crop (saves the file)  |
+| `Escape`                               | Cancel the crop                  |
+
 ## Canvas (3D)
 
 Active while the pointer is over the canvas (see
