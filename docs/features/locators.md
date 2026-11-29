@@ -240,7 +240,7 @@ and animation. The canvas has no locator buttons: they are in the
   `ACCENT` ring.
 - **Choosing**: clicking within 8 px of a visible dot chooses that locator
   (the nearest one), unfolds its card and shows the Locators tab; clicking
-  elsewhere (without dragging, and not placing) chooses none. Dragging still
+  elsewhere (without dragging, and not placing) chooses none. A middle drag
   orbits the camera.
 - **Gizmo** on the chosen locator, in its own (local) axes, when turned on
   with its card's **Gizmo** buttons (or `W` / `E`); off to start
@@ -254,7 +254,7 @@ and animation. The canvas has no locator buttons: they are in the
   - Hovering a handle (within 6 px of a line, within 9 px of the center
     dot's center, which wins) draws it 1 px thicker, its color mixed
     halfway to white; a drag that starts on a handle moves or turns the
-    locator instead of orbiting the camera.
+    locator.
   - An arrow whose axis points nearly at the camera (its screen length under
     15% of 80 px) is not drawn and cannot be dragged.
   - Sizes are on screen: the gizmo stays the same size when the camera moves
@@ -273,7 +273,7 @@ and animation. The canvas has no locator buttons: they are in the
 - Clicking within 8 px of a visible marker still chooses it. Clicking the
   model elsewhere **adds a locator** (as **Add**) where the pointer's ray
   first hits a triangle, unfolds it, and disarms. Clicking empty space does
-  nothing; dragging orbits.
+  nothing.
 - The locator's position is the hit point; its rotation turns its **Y** axis
   along the surface's normal (the triangle's, facing the camera), keeping X
   and Z as the shortest turn from the model's.

@@ -111,7 +111,7 @@ While the chosen path's **Draw** is on:
 - **Left drag** keeps adding points along the stroke: one each time the
   pointer has moved 24 px on screen from where the last point was asked
   for, where it hits the model (misses add nothing).
-- **Right drag** still orbits the camera; the wheel still zooms.
+- **Middle drag** still orbits the camera; the wheel still zooms.
 - Points and locator markers cannot be clicked, and the gizmo is not drawn.
 
 ## Build

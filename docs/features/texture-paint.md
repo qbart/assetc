@@ -118,9 +118,9 @@ the Input tree. It works like the [Regions tab](regions.md#regions-tab):
   - **Clear** (button, enabled while any texel is painted): every texel
     back to unpainted, and the Points forgotten.
   - A weak hint: `Drag on the model to paint or erase. Shift + drag does
-    the other. Right drag orbits.` Weights mode: `Hold or drag on the model
+    the other. Middle drag orbits.` Weights mode: `Hold or drag on the model
     to build weight up; go slower or over it again for more. Shift + drag
-    takes it away. Right drag orbits.`
+    takes it away. Middle drag orbits.`
 - Edits of the fields are saved like the locators'. A stroke is saved (the
   `.apaint` file written) when the pointer is released; Clear and a new
   Size save at once.
@@ -146,7 +146,7 @@ In Distance mode the card's body, after Channels, is:
   posed differently.
 - **Clear**, as above.
 - A weak hint: `Click or drag on the model to set the point distances are
-  measured from. Right drag orbits.`
+  measured from. Middle drag orbits.`
 
 A new Measure or Range measures every channel that has a point again, at
 once.
@@ -224,7 +224,7 @@ paints; choosing another paint or leaving the tab turns them off):
   channel's color (Channels) or Value's [heatmap](#heatmap) color (Weights)
   for painting (following Shift); with a dashed inner circle at Hardness
   when it is below 1.
-- **Right drag** orbits the camera; the wheel zooms. Locator markers cannot
+- **Middle drag** orbits the camera; the wheel zooms. Locator markers cannot
   be clicked and the gizmo is not drawn.
 - `Escape` (pointer over the canvas) turns Paint and Erase off.
 
@@ -306,7 +306,7 @@ it off):
   the model is posed).
 - The pointer shows a `TEXT` crosshair, and beside it the **value under the
   pointer** (`0.00`–`1.00`) as in [Weights mode](#building-weight-up).
-- **Right drag** orbits; `Escape` turns Pick point off.
+- **Middle drag** orbits; `Escape` turns Pick point off.
 
 A point whose triangle the model no longer has is not drawn and is skipped
 by Recompute.

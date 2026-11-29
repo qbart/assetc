@@ -314,8 +314,8 @@ Bevy into the canvas area (below the view bar) behind the egui overlay.
   | Cylinder | radius 0.6, height 1.4, 48 segments, capped        | U around the side, V along the height |
   | Torus    | ring radius 0.6, tube radius 0.25                  | U around the ring, V around the tube  |
 
-- The shape **rotates** about the vertical axis at 20°/s, except while it is
-  being orbited (dragged). The rotation continues from where it was. This is
+- The shape **rotates** about the vertical axis at 20°/s, except while the
+  camera is being orbited or panned (dragged). The rotation continues from where it was. This is
   for previews only (textures, environment maps); [models](models.md#preview)
   do not rotate.
 - **Lighting**: one white directional light from the upper left behind the
@@ -336,50 +336,87 @@ Bevy into the canvas area (below the view bar) behind the egui overlay.
 Every 3D view (images, [environment maps](#environment-maps),
 [models](models.md#preview), the [LUT cube](lut.md#cube)) shows the world
 axes as seen from the camera, in the canvas' top-left corner, 8 px from
-both edges:
+both edges. It follows the camera (orbiting, axis views), not the shape's
+auto-rotation.
 
-- A 64 × 64 px area with a `BG_BAR` circle at 70% opacity filling it.
+- A 64 × 64 px area with a `BG_BAR` circle filling it, at 70% opacity; while
+  the pointer is over the circle (or dragging it), at full opacity.
 - From its center, the **+X**, **+Y** and **+Z** axes as 2 px lines, 22 px
   long when the axis lies in the screen plane (shorter as it points toward or
   away from the camera), in `CHANNEL_R`, `CHANNEL_G` and `CHANNEL_B`. Each
   ends in a 7 px radius dot of its color with its letter (`X`, `Y`, `Z`,
   10 px, `BG_BAR`) inside.
-- The negative axes are 4 px radius dots of the same colors at 50% opacity,
-  without lines or letters.
+- The **negative** axes the same way in the opposite direction, but as 1 px
+  lines at 50% opacity ending in a 6 px radius `BG_BAR` dot with a 1.5 px
+  ring of the axis color and the letter (9 px) in the axis color.
 - Axes and dots are drawn back to front (farthest from the camera first), so
   nearer ones cover farther ones.
-- It follows the orbit camera, not the shape's auto-rotation. Orbiting and
-  dollying work over it, except on the dots.
-- **Clicking a dot** (within 8 px of its center, positive or negative axis)
-  turns the camera to look along that axis toward the center, from that
-  side: `+X` from the right (yaw 90°, pitch 0°), `−X` yaw −90°, `+Z` yaw 0°,
-  `−Z` yaw 180°, `+Y` from above and `−Y` from below (pitch ±90°, yaw 0°,
-  so +X points right); the distance is kept. Hovering a dot draws a 1 px
-  `TEXT` ring around it, shows a pointing-hand cursor and the tooltip
-  `View from +X` (`−X`, …).
+- The circle takes the pointer: pressing, clicking or dragging on it does not
+  choose, paint or place in the canvas, and the wheel over it still zooms.
+- **Dragging** on the circle (starting anywhere on it, dots included) with
+  the left button **orbits** the camera, as a middle drag in the canvas does
+  (see [3D controls](#3d-controls)). Hovering the circle shows a grab
+  cursor, dragging a grabbing one.
+- **Clicking a dot** (within 8 px of its center, positive or negative axis;
+  the nearest wins; a press and release without dragging) switches to the
+  **axis view** from that side: `+X` from the right, `−X` from the left,
+  `+Z` from the front, `−Z` from behind, `+Y` from above and `−Y` from below
+  (see [Camera](#camera)). Clicking the dot of the axis view already shown
+  switches to its opposite side. Hovering a dot draws a 1 px `TEXT` ring
+  around it, shows a pointing-hand cursor and the tooltip `View from +X`
+  (`−X`, …).
 
 ## Camera
 
-An orbit camera looks at the shape's center.
+An orbit camera looks at its **target**.
 
 - Starts at yaw 30°, pitch 20° (looking slightly down), distance 3.5 units,
-  45° vertical field of view.
-- Pitch is limited to −85°…85° while dragging (a view from straight above
-  or below, from the [orientation gizmo](#orientation-gizmo), is ±90° and
-  drags back within the limit), distance to 1.5…10.
+  45° vertical field of view, target at the origin (the shape's center, a
+  model's fitted center), perspective.
+- Pitch is limited to −85°…85° while orbiting (a view from straight above
+  or below, an axis view, is ±90° and orbits back within the limit),
+  distance to 1.5…10.
+- **Axis views** look along a world axis toward the target, from one side
+  (yaw, pitch): `+X` (90°, 0°), `−X` (−90°, 0°), `+Z` (0°, 0°), `−Z` (180°,
+  0°), `+Y` (0°, 90°) and `−Y` (0°, −90°), so +X points right from above and
+  below. They come from the [orientation gizmo](#orientation-gizmo) and the
+  numpad. The distance and target are kept.
+- An axis view is **orthographic**: parallel projection, showing the same
+  height at the target as the perspective view would at that distance
+  (2 · distance · tan 22.5°); zooming changes it the same way. Environment
+  maps stay perspective (the sky needs it), the view turns all the same.
+- **Orbiting** (a middle drag, a drag on the orientation gizmo, `Numpad 4` /
+  `6` / `8` / `2`) leaves the axis view and returns to perspective, as
+  Blender's auto perspective does. Zooming and panning keep it.
+- **Panning** moves the target in the view plane, so the scene at the
+  target's depth follows the pointer.
 - The camera persists across selections and mode switches for the session;
-  double-click resets it to the start position.
+  double-click resets it to the start (perspective, target at the origin).
 
 ## 3D controls
 
-While the pointer is over the canvas (see also [`KEYS.md`](../../KEYS.md)):
+While the pointer is over the canvas (see also [`KEYS.md`](../../KEYS.md#canvas-3d)),
+Blender style:
 
 | Input                         | Action                                                     |
 |-------------------------------|------------------------------------------------------------|
-| Left or right drag            | orbit: horizontal → yaw, vertical → pitch, 0.3° per point  |
-| Scroll wheel, pinch           | dolly: distance ÷ 1.2 per notch toward the shape (× 1.2 away) |
+| Left click / drag             | select: on a model, choose a locator, path point or gradient end, place, paint or move a gizmo handle (see [Locators](locators.md#3d-view)); on other views nothing |
+| Middle drag                   | orbit: horizontal → yaw, vertical → pitch, 0.3° per point, around the target |
+| `Shift` + middle drag         | pan                                                        |
+| Scroll wheel, pinch           | zoom: distance ÷ 1.2 per notch toward the target (× 1.2 away) |
 | Double-click (left)           | reset the camera                                           |
-| Click an orientation gizmo dot | look along that axis, see [Orientation gizmo](#orientation-gizmo) |
+| Left drag on the orientation gizmo | orbit                                                 |
+| Click an orientation gizmo dot | axis view from that side, see [Orientation gizmo](#orientation-gizmo) |
+| `Numpad 1`                    | axis view from `+X` (orthographic)                         |
+| `Numpad 3`                    | axis view from `+Y`, above (orthographic)                  |
+| `Numpad 7`                    | axis view from `+Z`, the front (orthographic)              |
+| `Numpad 9`                    | the opposite side: in an axis view, the other side of its axis (`+X` ↔ `−X`, …); otherwise yaw + 180° and the pitch mirrored, staying perspective |
+| `Numpad 4` / `Numpad 6`       | orbit left / right by 15° (the camera moves left / right around the target) |
+| `Numpad 8` / `Numpad 2`       | orbit up / down by 15° (within the pitch limit)            |
+
+The numpad keys are the keypad's, whatever Num Lock says, and act only while
+no text field is focused; the digit row does nothing. The right button does
+not move the camera.
 
 ## Environment maps
 

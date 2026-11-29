@@ -71,10 +71,18 @@ Active while the pointer is over the canvas (see
 
 | Input                                  | Action                           |
 |----------------------------------------|----------------------------------|
-| Left or right drag                     | Orbit the camera                 |
+| Middle drag                            | Orbit the camera                 |
+| `Shift` + middle drag                  | Pan the camera                   |
 | Scroll wheel, pinch                    | Move the camera closer / farther |
 | Double-click                           | Reset the camera                 |
-| Left click on an orientation gizmo dot | Look along that axis (`+X`, `−X`, …) |
+| Left drag on the orientation gizmo     | Orbit the camera                 |
+| Left click on an orientation gizmo dot | Orthographic view along that axis (`+X`, `−X`, …; the shown one again: its opposite) |
+| `Numpad 1`                             | Orthographic view from `+X`      |
+| `Numpad 3`                             | Orthographic view from `+Y` (above) |
+| `Numpad 7`                             | Orthographic view from `+Z` (front) |
+| `Numpad 9`                             | View from the opposite side      |
+| `Numpad 4` / `Numpad 6`                | Orbit left / right by 15°        |
+| `Numpad 8` / `Numpad 2`                | Orbit up / down by 15°           |
 
 On a model (see [`docs/features/locators.md`](docs/features/locators.md#3d-view)):
 
@@ -96,7 +104,7 @@ While a region paints (see [`docs/features/regions.md`](docs/features/regions.md
 |----------------------------------------|----------------------------------------------|
 | Left drag / click on the model         | Paint (Paint on) or erase (Erase on) triangles |
 | `Shift` + left drag / click            | The other one: erase while painting, paint while erasing |
-| Right drag                             | Orbit the camera                             |
+| Middle drag                            | Orbit the camera                             |
 
 On the animation timeline (see [`docs/features/animation-events.md`](docs/features/animation-events.md#timeline)):
 
@@ -201,14 +209,14 @@ While a texture paint paints (see [`docs/features/texture-paint.md`](docs/featur
 | Left drag / click on the model         | Paint (Paint on) or erase (Erase on) texels under the brush |
 | `Shift` + left drag / click            | The other one: erase while painting, paint while erasing |
 | Left button held on the model (Weights mode) | Build weight up under the brush (Paint on) or take it away (Erase on) for as long as it is held |
-| Right drag                             | Orbit the camera                             |
+| Middle drag                            | Orbit the camera                             |
 
 While a distance point is picked (see [`docs/features/texture-paint.md`](docs/features/texture-paint.md#picking-the-point)):
 
 | Input                                  | Action                                       |
 |----------------------------------------|----------------------------------------------|
 | Left click / drag on the model         | Put the point there and measure from it      |
-| Right drag                             | Orbit the camera                             |
+| Middle drag                            | Orbit the camera                             |
 
 While a path draws (see [`docs/features/paths.md`](docs/features/paths.md#drawing)):
 
@@ -216,7 +224,7 @@ While a path draws (see [`docs/features/paths.md`](docs/features/paths.md#drawin
 |----------------------------------------|----------------------------------------------|
 | Left click on the model                | Add a point there, after the chosen one      |
 | Left drag on the model                 | Add a point every 24 px along the stroke     |
-| Right drag                             | Orbit the camera                             |
+| Middle drag                            | Orbit the camera                             |
 
 ## File pickers
 

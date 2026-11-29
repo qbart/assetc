@@ -69,7 +69,7 @@ Input tree. It works like the [Locators tab](locators.md#locators-tab):
     a **Clear** button (enabled with painted triangles) that removes them
     all.
   - A weak hint: `Drag on the model to paint or erase. Shift + drag does
-    the other. Right drag orbits.`
+    the other. Middle drag orbits.`
 - Edits are saved like the locators'; a stroke is saved when the pointer is
   released.
 
@@ -107,7 +107,7 @@ turns them off):
 - The brush is shown at the pointer while it is over the canvas: a circle
   of its radius, 1 px, in the region's color for painting and `TEXT` for
   erasing (following Shift).
-- **Right drag** still orbits the camera; the wheel still zooms.
+- **Middle drag** still orbits the camera; the wheel still zooms.
 - Locator markers cannot be clicked, and the gizmo is not drawn.
 - `Escape` (pointer over the canvas) turns Paint and Erase off.
 
