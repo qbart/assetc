@@ -80,6 +80,28 @@ textures = { format = "astc" }
   Universal textures need transcoding when a game loads them.
 - Changing `format` rebuilds every texture.
 
+### Block size
+
+BC and ASTC store 4 × 4 blocks. Vulkan takes a block-compressed texture of
+any size, but D3D and wgpu create one only when its width and height are
+multiples of 4: a loader there has to make an 869 × 869 texture 872 × 872,
+and the texture's UVs no longer reach its edges.
+
+assetc never changes a texture's size for this (UVs made for the image
+must keep matching it); it warns instead. A texture built from a source
+file (an image, a noise) in `bc` or `astc`, whose width or height is not a
+multiple of 4, gets the [build warning](build.md#cli)
+
+```
+warning: ui/panel.png: 869 × 869 px is not a multiple of 4: D3D and wgpu only create block-compressed textures in whole 4 × 4 blocks
+```
+
+and its Inspector Info shows a **Warning** row with the same message (from
+`869 × 869 px`), its value in `ACCENT`. Lookup textures (kept `rgba`),
+`rgba` and `rgb` builds, and sizes that are multiples of 4 get none.
+[Atlases](atlases.md#settings) and font atlases are made in whole blocks,
+so they never warn.
+
 ## Quality
 
 `[textures] quality` trades build time for how close the blocks come to the

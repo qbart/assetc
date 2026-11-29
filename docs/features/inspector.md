@@ -204,6 +204,12 @@ square, the same size, and a power of two.
 
 **Ignored / File:** Kind and Size only.
 
+### Warnings
+
+A **Warning** row, its value in `ACCENT`, tells about something that still
+builds but may not load everywhere: a source texture whose size is not
+whole compression blocks (see [`textures.md`](textures.md#block-size)).
+
 ### Errors
 
 If the file cannot be read or decoded (corrupt PNG, not an `ATEX` file, bad

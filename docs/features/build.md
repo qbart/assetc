@@ -179,7 +179,9 @@ the build failed.
 warnings: a [data file's](instances.md#problems) and its
 [attached structs'](structs.md#problems) (out-of-range numbers, unset
 required refs, refs to no instance, missing asset paths, unknown keys,
-values of structs that are not attached).
+values of structs that are not attached), and a block-compressed texture
+whose size is not a multiple of 4 (see
+[`textures.md`](textures.md#block-size)).
 
 ## Summary
 
