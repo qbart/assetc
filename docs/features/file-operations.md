@@ -1,6 +1,6 @@
 # File operations
 
-The **Input** tree can change the files it shows: create folders, noise
+The **Input** tree can change the files it shows: create folders, atlases, noise
 textures, gradients, palettes, materials and data files, rename, move by
 dragging, copy files in by dropping them from outside, and delete. These are
 real file-system operations on the project's `input` directory. The **Output** tree is read-only (the build owns
@@ -14,6 +14,7 @@ Right-clicking an Input row, or the empty area below the last row (the
 | Item                 | Target                                    | Shown for          |
 |----------------------|-------------------------------------------|--------------------|
 | New Folder           | inside the folder, or the file's folder   | always             |
+| New Atlas            | as New Folder, see [`atlases.md`](atlases.md#creating) | always |
 | New Noise ▸ (the `noise/…` generators) | as New Folder, see [`noise.md`](noise.md#creating) | always |
 | New Pattern ▸ (the `pattern/…` generators) | as New Folder, see [`noise.md`](noise.md#creating) | always |
 | New Color ▸ Gradient | as New Folder, see [`gradients.md`](gradients.md#creating) | always |
@@ -31,7 +32,7 @@ Right-clicking an Input row, or the empty area below the last row (the
 Right-clicking a row also selects it, alone, unless it is one of [several
 selected rows](groups.md#selecting-several-rows): then the selection stays and,
 when every selected row is a texture source, the menu starts with **Make
-Material…** (see [`groups.md`](groups.md#context-menu)). Rename and Delete act
+Material…** and **Make Atlas…** (see [`groups.md`](groups.md#context-menu)). Rename and Delete act
 on the right-clicked row.
 
 ## New Folder
@@ -39,6 +40,11 @@ on the right-clicked row.
 Creates `New Folder` (or `New Folder 2`, `New Folder 3`, …) in the target,
 opens the parent folder in the tree, selects the new folder and starts
 renaming it.
+
+Every New item ends the same way: the new entry selected and being
+renamed. For a new entry whose name has an extension (`gradient.agradient`,
+`atlas.atlas`) only the part before it is selected, so typing a name keeps
+the extension.
 
 ## Rename
 

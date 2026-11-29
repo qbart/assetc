@@ -22,6 +22,16 @@ the same way.
 - `atlas.toml` inside the folder holds the atlas' settings (all optional);
   without it the defaults apply.
 
+## Creating
+
+- **New Atlas** in the Input tree's [context menu](file-operations.md#context-menu)
+  creates an empty atlas folder `atlas.atlas` (or `atlas 2.atlas`, …) in
+  the target folder, without `atlas.toml`, selects it and starts renaming
+  it (the part before `.atlas` selected). Drop or drag images into it.
+- **Make Atlas…** on [selected images](groups.md#make-atlas) creates the
+  folder, moves the images into it as frames and writes `atlas.toml`.
+- Any folder renamed to end in `.atlas` becomes an atlas.
+
 ## Settings
 
 | Setting | Default | Meaning |

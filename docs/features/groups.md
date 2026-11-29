@@ -5,8 +5,8 @@ group into one thing assetc can build. A dialog shows how assetc reads the
 files, with everything filled in from their names. Accepting it moves,
 renames and writes files so that the convention picks the group up.
 
-Only **Material** is made this way so far; see [Other groups](#other-groups)
-for what could follow.
+**Material** and **Atlas** are made this way so far; see
+[Other groups](#other-groups) for what could follow.
 
 ## Selecting several rows
 
@@ -44,9 +44,11 @@ source (`png`, `jpg`, `jpeg`, `tga`, `anoise`, `agradient`, `apalette`, see
 | Item | Opens |
 |------|-------|
 | Make Material… | the [Make Material](#make-material) dialog for the selected files |
+| Make Atlas… | the [Make Atlas](#make-atlas) dialog for the selected files |
 
 followed by a separator and the [usual items](file-operations.md#context-menu).
-One file is enough: a single base color texture becomes a material too.
+One file is enough: a single base color texture becomes a material too, a
+single image an atlas of one frame.
 
 ## Make Material
 
@@ -148,14 +150,84 @@ removed) and shows `Make Material failed: <reason>`.
 
 Cancel, `Escape` or clicking outside closes the dialog and changes nothing.
 
+## Make Atlas
+
+A [dialog](gui.md#dialogs), 560 px wide, titled **Make Atlas**, that puts
+the selected files in a new [atlas](atlases.md) folder as its frames.
+
+### Fields
+
+| Field | Filled with |
+|-------|-------------|
+| **Name** | the [guessed name](#atlas-name) |
+| **Packing** | `Grid` (a dropdown: `Grid`, `Pack`, as in [Settings](atlases.md#settings)) |
+| **Pad frame numbers** (shown when it renames a file) | on |
+| the frames: one row per file | its index, its frame name, and the file's name before, in `TEXT_WEAK`, when it is renamed |
+
+Below the list, in `TEXT_WEAK`: `Goes to <folder>/<name>.atlas`, relative
+to the input directory, where `<folder>` is the files' folder (the first
+file's folder when they come from several).
+
+The rows are in frame order: by file name (byte order) after padding, as
+the atlas [orders its frames](atlases.md#source), so the dialog shows the
+order the atlas will have.
+
+### Atlas name
+
+The longest start the selected files' names (without extension) share, cut
+at a separator (`_`, `-`, `.`, space) or the end of a name, then without
+trailing separators and trailing pieces that are only digits; `.` becomes
+`_`. `run_01.png`, `run_02.png` → `run`; `icon_sword.png`,
+`icon_shield.png` → `icon`; one file `explosion_07.png` → `explosion`.
+With nothing shared, `atlas`.
+
+### Frame numbers
+
+A file's number is the last run of digits in its name (without
+extension). When the selected files' numbers have different lengths, byte
+order does not follow the numbers (`run_10` comes before `run_2`).
+**Pad frame numbers** then renames each numbered file so its number has
+the longest number's length, with leading zeros: `run_1.png`, `run_2.png`,
+`run_10.png` → `run_01.png`, `run_02.png`, `run_10.png`. Files without a
+number keep their names. The option is shown only when it renames a file.
+
+### Problems
+
+Shown below the list in `CHANNEL_R` text, one per line; while there is one,
+**Make Atlas** is disabled:
+
+- `Name the atlas` (empty name); `The name cannot contain / \ or .`
+- `<name>.atlas already exists in <folder>`
+- `Two frames named <frame>`: two files with the same name without
+  extension (`a.png`, `a.tga`), or the same name after padding.
+
+### Making it
+
+**Make Atlas** (the confirming button):
+
+1. Creates `<folder>/<name>.atlas`.
+2. Moves the files into it, padded names applied, each with its
+   [companions](file-operations.md#companions) (its `.amod` sidecar, its
+   `.amipmap` and its mip level files by name). Paths in the project that
+   point to the moved files are [fixed](file-operations.md#paths), as for a
+   move.
+3. Writes `atlas.toml` with the chosen packing and the other settings'
+   defaults (see [`atlas.toml.md`](../spec/atlas.toml.md)).
+
+Then the tree is rescanned, the atlas folder opened, selected and
+inspected, and the status bar shows `Made atlas <name> from N files`
+(`1 file`), plus `; fixed paths in K files` when paths changed. A failure
+leaves the files as they were (moves are undone, the new folder removed)
+and shows `Make Atlas failed: <reason>`.
+
+Cancel, `Escape` or clicking outside closes the dialog and changes nothing.
+
 ## Other groups
 
 Groups that could be made the same way later (not built yet):
 
 | Selection | Becomes |
 |-----------|---------|
-| images | an [atlas](atlases.md) folder `<name>.atlas` with the images as frames and a default `atlas.toml` |
-| numbered images (`run_01.png`, `run_02.png`, …) | an atlas whose frames keep the number order, for flipbooks |
 | one large image and smaller copies | a [custom mip chain](mipmaps.md): `<name>.mip<n>.<ext>` level files and an `.amipmap` |
 | six images named `px`, `nx`, `py`, … or `right`, `left`, `top`, … | an [environment map](hdr.md) folder |
 | an `.ashader` and images | a [custom material](custom-materials.md) with the images assigned to the shader's textures by name |
