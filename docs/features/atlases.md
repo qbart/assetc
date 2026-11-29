@@ -52,6 +52,14 @@ frame plus padding, that keeps the atlas no taller than it is wide (or the
 max size). Every frame keeps its own name and order index (its place in the
 name-sorted list), wherever it lands.
 
+**Block size**: the atlas' width and height are always rounded up to
+multiples of 4 (after Power of two), the extra columns and rows left
+transparent. BC and ASTC store 4 × 4 blocks, and D3D and wgpu only create a
+block-compressed texture whose size is a multiple of the block, so an atlas
+869 px tall would be loaded as 872 and every frame's UVs, made for 869,
+would be off. With the size already a multiple of 4 the stored size, the
+loaded size and the UVs agree. The rounded size counts against Max size.
+
 Color space and mipmaps come from [`[textures]`](../spec/assetc.toml.md#textures),
 matched against the atlas' folder path with its extension
 (`fx/explosion.atlas`), as for textures.

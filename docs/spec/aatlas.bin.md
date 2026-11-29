@@ -16,8 +16,8 @@ Where each frame of an [atlas](../features/atlases.md) is in its texture. A
 
 | Offset | Size | Field         | Notes |
 |-------:|-----:|---------------|-------|
-|      0 |    4 | `width`       | u32, px |
-|      4 |    4 | `height`      | u32, px |
+|      0 |    4 | `width`       | u32, px, a multiple of 4 ([block size](../features/atlases.md#settings)) |
+|      4 |    4 | `height`      | u32, px, a multiple of 4 |
 |      8 |    4 | `frame_count` | u32 |
 |     12 |    4 | `packing`     | u32: `0` grid, `1` pack |
 |     16 |    4 | `columns`     | u32, grid: cells per row; `0` for pack |
