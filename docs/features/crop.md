@@ -25,14 +25,16 @@ The rectangle is in the file's pixels and starts as the whole image. While
 cropping:
 
 - The canvas shows the image once, even when Tile is on.
-- Outside the rectangle the image is covered with black at 50% opacity.
+- Outside the rectangle the image is covered with `BG_CENTER` at 70%
+  opacity.
 - The rectangle's border is a 1 px `ACCENT` line, with eight 8 × 8 px
   handles (four corners, four edge middles) filled with `ACCENT` and
   outlined 1 px in `BG_BAR`.
 - **Left drag** (see also [`KEYS.md`](../../KEYS.md#canvas-2d)):
   - on a handle (within 6 px of it): moves that corner or edge;
   - on the border (within 4 px of it, off the handles): moves that edge;
-  - inside the rectangle: moves the rectangle, kept inside the image;
+  - inside the rectangle: moves the rectangle, kept inside the image (while
+    it is the whole image there is nothing to move: draws a new one);
   - elsewhere: draws a new rectangle from where the press was.
 - Every edge snaps to whole pixels (the nearest pixel boundary) and stays
   within the image; the rectangle is at least 1 × 1 px, so an edge stops
@@ -58,7 +60,8 @@ tall, 13 px text, 8 px horizontal padding):
 - **Cancel**: ends cropping, nothing written.
 - **Apply**: approves the crop; disabled (drawn in `TEXT_WEAK`, no hover)
   while the rectangle is the whole image.
-- Above the bar, 4 px over it, notes in `TEXT_WEAK` 12 px when they apply:
+- Above the bar, 4 px over it, notes in `TEXT_WEAK` 12 px, each on a
+  `BG_BAR` plate (8 px horizontal, 3 px vertical padding), when they apply:
   - a JPEG: `JPEG can't be written: saved as <name>.png`;
   - an image with [mip level files](mipmaps.md) by name: `Mip level files
     are not cropped`.

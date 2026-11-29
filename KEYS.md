@@ -69,7 +69,7 @@ While cropping an image (see [`docs/features/crop.md`](docs/features/crop.md)):
 | Input                                  | Action                           |
 |----------------------------------------|----------------------------------|
 | Left drag on a handle or the border    | Move that corner or edge         |
-| Left drag inside the rectangle         | Move the rectangle               |
+| Left drag inside the rectangle         | Move the rectangle (the whole image: draw a new one) |
 | Left drag elsewhere                    | Draw a new rectangle             |
 | `Enter`                                | Apply the crop (saves the file)  |
 | `Escape`                               | Cancel the crop                  |

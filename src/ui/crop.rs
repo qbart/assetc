@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use bevy_egui::egui::{
-    self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui,
-    pos2, vec2,
+    self, Align2, CursorIcon, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2,
+    vec2,
 };
 
 use crate::crop::Rect as PixelRect;
-use crate::theme::{ACCENT, BG_BAR, BG_HEADER, STROKE, TEXT, TEXT_WEAK};
+use crate::theme::{ACCENT, BG_BAR, BG_CENTER, BG_HEADER, STROKE, TEXT, TEXT_WEAK};
 
 /// An image being cropped.
 pub struct CropEdit {
@@ -77,6 +77,15 @@ impl CropEdit {
 
     fn whole(&self) -> bool {
         self.rect == [0, 0, self.size[0], self.size[1]]
+    }
+
+    /// What pressing at `p` grabs, the rectangle shown at `r`: inside the whole image there
+    /// is nothing to move, so it draws a new rectangle.
+    fn grab_at(&self, r: Rect, p: Pos2) -> Grab {
+        match grab_at(r, p) {
+            Grab::Move if self.whole() => Grab::New,
+            grab => grab,
+        }
     }
 }
 
@@ -216,7 +225,7 @@ pub fn crop_view(
         && let Some(origin) = ui.input(|i| i.pointer.press_origin())
     {
         edit.drag = Some(Drag {
-            grab: grab_at(screen(edit.rect), origin),
+            grab: edit.grab_at(screen(edit.rect), origin),
             rect: edit.rect,
             from: to_pixels(origin),
         });
@@ -233,7 +242,7 @@ pub fn crop_view(
     }
     let hover = match (&edit.drag, pointer) {
         (Some(drag), _) => Some(drag.grab),
-        (None, Some(p)) if response.hovered() => Some(grab_at(screen(edit.rect), p)),
+        (None, Some(p)) if response.hovered() => Some(edit.grab_at(screen(edit.rect), p)),
         _ => None,
     };
     if let Some(grab) = hover {
@@ -243,7 +252,7 @@ pub fn crop_view(
     // The rectangle: the rest covered, the border and handles.
     let painter = ui.painter_at(canvas);
     let r = screen(edit.rect);
-    let shade = Color32::from_black_alpha(128);
+    let shade = BG_CENTER.gamma_multiply(0.7);
     for cover in [
         Rect::from_min_max(shown.min, pos2(shown.right(), r.top())),
         Rect::from_min_max(pos2(shown.left(), r.bottom()), shown.max),
@@ -352,8 +361,13 @@ fn crop_bar(ui: &mut Ui, canvas: Rect, edit: &CropEdit) -> Option<CropEnd> {
     let mut bottom = bar.top() - 4.0;
     for note in notes.iter().rev() {
         let galley = painter.layout_no_wrap(note.clone(), FontId::proportional(12.0), TEXT_WEAK);
-        bottom -= galley.size().y;
-        painter.galley(pos2(bar.left(), bottom), galley, TEXT_WEAK);
+        let plate = Rect::from_min_size(
+            pos2(bar.left(), bottom - galley.size().y - 6.0),
+            galley.size() + vec2(16.0, 6.0),
+        );
+        painter.rect_filled(plate, 0.0, BG_BAR);
+        painter.galley(plate.min + vec2(8.0, 3.0), galley, TEXT_WEAK);
+        bottom = plate.top();
     }
     end
 }
