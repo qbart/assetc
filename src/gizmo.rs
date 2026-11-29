@@ -432,6 +432,7 @@ mod tests {
             yaw: 0.0,
             pitch: 0.0,
             distance: 4.0,
+            ..Orbit::default()
         };
         ViewCamera::new(
             Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0)),
