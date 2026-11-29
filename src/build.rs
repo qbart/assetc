@@ -1710,8 +1710,8 @@ mod tests {
     fn incremental_builds_compile_what_changed() {
         let dir = tempfile::tempdir().unwrap();
         let (input, output) = (dir.path().join("assets"), dir.path().join("build"));
-        png(&input.join("a.png"), 1, 1);
-        png(&input.join("b.png"), 1, 1);
+        png(&input.join("a.png"), 4, 4);
+        png(&input.join("b.png"), 4, 4);
         let config = config::Config::default();
         let mut cache = Cache::default();
         let first = run_cached(&input, &output, &config, &mut cache).unwrap();
@@ -1721,8 +1721,8 @@ mod tests {
         assert_eq!(again.summary(), "Built nothing (0 skipped, 2 up to date)");
 
         // Changed, new and deleted files.
-        png(&input.join("a.png"), 2, 2);
-        png(&input.join("c.png"), 1, 1);
+        png(&input.join("a.png"), 8, 8);
+        png(&input.join("c.png"), 4, 4);
         fs::remove_file(input.join("b.png")).unwrap();
         let changed = run_cached(&input, &output, &config, &mut cache).unwrap();
         let built: Vec<&str> = changed.built.iter().map(|b| b.output.as_str()).collect();
@@ -1742,7 +1742,7 @@ mod tests {
     fn removes_the_legacy_manifest() {
         let dir = tempfile::tempdir().unwrap();
         let (input, output) = (dir.path().join("assets"), dir.path().join("build"));
-        png(&input.join("a.png"), 1, 1);
+        png(&input.join("a.png"), 4, 4);
         fs::create_dir_all(&output).unwrap();
         for name in manifest::LEGACY_FILE_NAMES {
             fs::write(output.join(name), "old").unwrap();
