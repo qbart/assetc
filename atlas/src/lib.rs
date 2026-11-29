@@ -377,20 +377,22 @@ pub fn pack(settings: &Settings, images: Vec<(String, Image)>) -> Result<Atlas, 
     })
 }
 
-/// The atlas size, rounded to powers of two when asked, within the max size.
+/// The atlas size, rounded to powers of two when asked and to whole 4 × 4 blocks always (BC and
+/// ASTC textures must be), within the max size.
 fn rounded(settings: &Settings, width: u32, height: u32) -> Result<(u32, u32), String> {
     let (width, height) = if settings.power_of_two {
         (width.next_power_of_two(), height.next_power_of_two())
     } else {
         (width, height)
     };
+    let (width, height) = (width.max(1).next_multiple_of(4), height.max(1).next_multiple_of(4));
     if width.max(height) > settings.max_size {
         return Err(format!(
             "the atlas would be {width} × {height} px, larger than max_size {}",
             settings.max_size
         ));
     }
-    Ok((width.max(1), height.max(1)))
+    Ok((width, height))
 }
 
 #[cfg(test)]
@@ -408,8 +410,9 @@ mod tests {
             .map(|i| (format!("f{i}"), square(8, [i * 40, 0, 0, 255])))
             .collect();
         let atlas = pack(&settings, images).unwrap();
-        // 5 frames: 3 columns, 2 rows of 8 px cells, 2 px padding.
-        assert_eq!(atlas.image.dimensions(), (2 + 3 * 10, 2 + 2 * 10));
+        // 5 frames: 3 columns, 2 rows of 8 px cells, 2 px padding: 32 × 22, rounded to whole
+        // blocks.
+        assert_eq!(atlas.image.dimensions(), (32, 24));
         assert_eq!(atlas.frames[4].name, "f4");
         assert_eq!((atlas.frames[4].x, atlas.frames[4].y), (12, 12));
         assert_eq!(atlas.image.pixel(12, 12), [160, 0, 0, 255]);
@@ -419,7 +422,7 @@ mod tests {
         assert_eq!(atlas.frame("f1").map(|f| f.x), Some(12));
         assert_eq!(
             atlas.uv(0),
-            Some([2.0 / 32.0, 2.0 / 22.0, 10.0 / 32.0, 10.0 / 22.0])
+            Some([2.0 / 32.0, 2.0 / 24.0, 10.0 / 32.0, 10.0 / 24.0])
         );
         assert_eq!(atlas.uv(5), None);
     }
@@ -523,5 +526,27 @@ mod tests {
         );
         assert_eq!(Packing::from_key("pack"), Some(Packing::Pack));
         assert_eq!(Packing::from_key("shelf"), None);
+    }
+
+    #[test]
+    fn atlases_are_whole_blocks() {
+        // One 867 × 5 frame with 1 px padding: 869 × 7, rounded to 872 × 8.
+        let settings = Settings {
+            padding: 1,
+            ..Settings::default()
+        };
+        let atlas = pack(&settings, vec![("f".into(), Image::filled(867, 5, [255; 4]))]).unwrap();
+        assert_eq!(atlas.image.dimensions(), (872, 8));
+        let f = &atlas.frames[0];
+        // The UVs are made for the stored size, so they hold on the GPU too.
+        assert_eq!(f.uv(872, 8), [1.0 / 872.0, 1.0 / 8.0, 868.0 / 872.0, 6.0 / 8.0]);
+        // The extra columns and rows stay transparent.
+        assert_eq!(atlas.image.pixel(871, 7), [0; 4]);
+        // The rounded size counts against max_size.
+        let small = Settings {
+            max_size: 870,
+            ..settings
+        };
+        assert!(pack(&small, vec![("f".into(), Image::filled(867, 5, [255; 4]))]).is_err());
     }
 }
