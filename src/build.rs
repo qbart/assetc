@@ -251,6 +251,7 @@ pub fn run_cached(
                 *mipmaps,
                 *flip_green,
                 custom.as_ref(),
+                warnings,
             )
             .map(|(levels, custom)| {
                 let detail = levels_detail(format.for_usage(*usage), *color, levels);
@@ -1067,6 +1068,7 @@ fn compile_texture(
     mipmaps: bool,
     flip_green: bool,
     custom: Option<&crate::mipmap::Chain>,
+    warnings: &mut Vec<String>,
 ) -> Result<(usize, usize), String> {
     let load = |rel: &str| -> Result<Image, String> {
         let mut image = decode(&input.join(rel))?;
@@ -1078,6 +1080,10 @@ fn compile_texture(
         Ok(image)
     };
     let image = load(source)?;
+    // See docs/features/textures.md#block-size.
+    let (format, _, usage) = color;
+    let (width, height) = image.dimensions();
+    warnings.extend(format.for_usage(usage).block_warning(width, height));
     let Some(chain) = custom else {
         return write_texture(image, dest, color, mipmaps).map(|levels| (levels, 0));
     };
@@ -1473,6 +1479,44 @@ mod tests {
         thorough.textures.quality = crate::atex::Quality::High;
         let outcome = run_cached(&input, &output, &thorough, &mut cache).unwrap();
         assert_eq!(outcome.up_to_date, 0);
+    }
+
+    #[test]
+    fn block_textures_not_in_whole_blocks_warn() {
+        let dir = tempfile::tempdir().unwrap();
+        let (input, output) = (dir.path().join("assets"), dir.path().join("build"));
+        png(&input.join("odd.png"), 6, 5);
+        png(&input.join("even.png"), 8, 4);
+        let config = config::Config::default();
+        let outcome = run_cached(&input, &output, &config, &mut Cache::default()).unwrap();
+        assert!(outcome.failures.is_empty(), "{:?}", outcome.failures);
+        let warnings: Vec<_> = outcome
+            .warnings
+            .iter()
+            .map(|w| (w.source.as_str(), w.message.as_str()))
+            .collect();
+        assert_eq!(
+            warnings,
+            [(
+                "odd.png",
+                "6 × 5 px is not a multiple of 4: D3D and wgpu only create block-compressed \
+                 textures in whole 4 × 4 blocks"
+            )]
+        );
+        // The texture keeps its size.
+        let bytes = fs::read(output.join("odd.atex.bin")).unwrap();
+        let texture = crate::atex::read(&bytes).unwrap();
+        assert_eq!((texture.width, texture.height), (6, 5));
+        // Uncompressed textures load at any size.
+        let rgba = config::Config {
+            textures: config::Textures {
+                format: Format::Rgba,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let outcome = run_cached(&input, &output, &rgba, &mut Cache::default()).unwrap();
+        assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
     }
 
     #[test]

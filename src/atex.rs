@@ -77,6 +77,19 @@ impl Target {
         }
     }
 
+    /// Why a `width` × `height` texture in this format may not load everywhere: block formats
+    /// whose size is not whole 4 × 4 blocks; see docs/features/textures.md#block-size.
+    pub fn block_warning(self, width: u32, height: u32) -> Option<String> {
+        (matches!(self.format, Format::Bc | Format::Astc)
+            && (!width.is_multiple_of(4) || !height.is_multiple_of(4)))
+        .then(|| {
+            format!(
+                "{width} × {height} px is not a multiple of 4: D3D and wgpu only create \
+                 block-compressed textures in whole 4 × 4 blocks"
+            )
+        })
+    }
+
     /// The format's word in a build line (`bc7`, `astc 4x4`, `rgba8`, …).
     pub fn token(self, kind: Kind) -> &'static str {
         match (self.format, kind) {

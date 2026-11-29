@@ -474,6 +474,7 @@ fn source_texture(
             if let Some(asset) = plan.texture(rel)
                 && let Job::Texture {
                     color,
+                    usage,
                     mipmaps,
                     custom,
                     ..
@@ -498,6 +499,11 @@ fn source_texture(
                     let value =
                         problem.unwrap_or_else(|| format!("{files} of {levels} levels from files"));
                     out.rows.push(("Custom mipmaps", value));
+                }
+                // See docs/features/textures.md#block-size.
+                let target = crate::atex::Target::of(&project.config.textures).for_usage(*usage);
+                if let Some(warning) = target.block_warning(width, height) {
+                    out.rows.push(("Warning", warning));
                 }
                 output = Some((asset.output.clone(), ""));
             } else if let Some((orm, channel)) = orm_use {
@@ -1896,6 +1902,16 @@ mod tests {
     }
 
     #[test]
+    fn source_textures_not_in_whole_blocks_warn() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = project(dir.path(), config::Textures::default());
+        let file = dir.path().join("assets/odd.png");
+        png(&file, 869, 4);
+        let i = inspect(&project, Location::Input, &file);
+        assert!(row(&i, "Warning").starts_with("869 × 4 px is not a multiple of 4"));
+    }
+
+    #[test]
     fn source_texture_before_and_after_build() {
         let dir = tempfile::tempdir().unwrap();
         let textures = config::Textures {
@@ -1912,6 +1928,7 @@ mod tests {
         assert_eq!(i.path, "assets/textures/rock_n.png");
         assert_eq!(row(&i, "Kind"), "Source texture");
         assert_eq!(row(&i, "Dimensions"), "8 × 4 px");
+        assert!(i.rows.iter().all(|(label, _)| *label != "Warning"));
         assert_eq!(row(&i, "Asset path"), "textures/rock_n");
         assert_eq!(
             row(&i, "Asset ID"),

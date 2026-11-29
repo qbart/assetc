@@ -5870,8 +5870,13 @@ fn info(ui: &mut Ui, inspection: &Inspection) {
                     .show(ui, |ui| {
                         for (label, value) in &inspection.rows {
                             ui.weak(*label);
-                            // Wrap rather than widen the sidebar.
-                            ui.add(egui::Label::new(value).wrap());
+                            // Wrap rather than widen the sidebar; see
+                            // docs/features/inspector.md#warnings.
+                            let text = match *label {
+                                "Warning" => RichText::new(value).color(ACCENT),
+                                _ => RichText::new(value),
+                            };
+                            ui.add(egui::Label::new(text).wrap());
                             ui.end_row();
                         }
                     });
