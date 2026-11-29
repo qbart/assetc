@@ -55,6 +55,7 @@ mod curve;
 mod custom;
 mod data;
 mod graph;
+mod make_atlas;
 mod make_material;
 mod material_edit;
 mod mipmaps;
@@ -118,6 +119,8 @@ struct UiState {
     marked: Vec<PathBuf>,
     /// The Make Material dialog, open; see docs/features/groups.md#make-material.
     make_material: Option<crate::groups::MaterialPlan>,
+    /// The Make Atlas dialog, open; see docs/features/groups.md#make-atlas.
+    make_atlas: Option<crate::groups::AtlasPlan>,
     /// An Input row being dragged to a folder.
     tree_drag: Option<TreeDrag>,
     /// A failed file operation, shown in the status bar until the next operation or build.
@@ -685,6 +688,7 @@ impl Default for UiState {
             confirm_delete: None,
             marked: Vec::new(),
             make_material: None,
+            make_atlas: None,
             tree_drag: None,
             notice: None,
             canvas_options: HashMap::new(),
@@ -1485,6 +1489,7 @@ fn shell(
     }
     confirm_delete(&ctx, &mut state, &project);
     make_material_dialog(&ctx, &mut state, &project);
+    make_atlas_dialog(&ctx, &mut state, &project);
     if state.licenses {
         state.licenses = licenses_dialog(&ctx);
     }
@@ -2453,6 +2458,7 @@ fn left_sidebar(ui: &mut Ui, state: &mut UiState, project: &Project, trees: &Fil
                 && state.rename.is_none()
                 && state.confirm_delete.is_none()
                 && state.make_material.is_none()
+                && state.make_atlas.is_none()
                 && state.config.is_none()
                 && !state.licenses
                 && !ui.ctx().egui_wants_keyboard_input();
@@ -2618,6 +2624,12 @@ fn left_sidebar(ui: &mut Ui, state: &mut UiState, project: &Project, trees: &Fil
                     let order = |f: &PathBuf| rows.iter().position(|r| r.path == *f);
                     files.sort_by_key(order);
                     state.make_material = Some(crate::groups::MaterialPlan::new(files));
+                }
+                Some(TreeAction::MakeAtlas(mut files)) => {
+                    let rows = tree_nav::visible_rows(nodes, &state.open);
+                    let order = |f: &PathBuf| rows.iter().position(|r| r.path == *f);
+                    files.sort_by_key(order);
+                    state.make_atlas = Some(crate::groups::AtlasPlan::new(files));
                 }
                 Some(TreeAction::Op(op)) => apply_file_op(state, project, op),
                 None => {}
@@ -2877,6 +2889,7 @@ fn extend_rows(state: &mut UiState, nodes: &[Node], location: Location, path: Pa
 /// A file operation requested from the Input tree, see docs/features/file-operations.md.
 enum FileOp {
     NewFolder(PathBuf),
+    NewAtlas(PathBuf),
     NewNoise(PathBuf, GeneratorKind),
     NewGradient(PathBuf),
     NewPalette(PathBuf),
@@ -2915,6 +2928,8 @@ enum TreeAction {
     Extend(PathBuf),
     /// Make Material… on these files.
     MakeMaterial(Vec<PathBuf>),
+    /// Make Atlas… on these files.
+    MakeAtlas(Vec<PathBuf>),
     Op(FileOp),
 }
 
@@ -2922,8 +2937,9 @@ enum TreeAction {
 struct Rename {
     path: PathBuf,
     text: String,
-    /// Focus and select the name on the first frame.
+    /// Focus and select the name's first `select` characters on the first frame.
     started: bool,
+    select: usize,
 }
 
 /// What tree rows need while drawing; collects the action of this frame.
@@ -2953,6 +2969,10 @@ struct TreeCx<'a> {
 fn create_items(ui: &mut Ui, dir: &Path, action: &mut Option<TreeAction>) {
     if menu_item(ui, "New Folder", None).clicked() {
         *action = Some(TreeAction::Op(FileOp::NewFolder(dir.to_path_buf())));
+        ui.close();
+    }
+    if menu_item(ui, "New Atlas", None).clicked() {
+        *action = Some(TreeAction::Op(FileOp::NewAtlas(dir.to_path_buf())));
         ui.close();
     }
     // Same size, color and text inset as `menu_row`.
@@ -3180,6 +3200,10 @@ fn tree_entry(ui: &mut Ui, node: &Node, depth: usize, chevron: Option<Icon>, cx:
                     cx.action = Some(TreeAction::MakeMaterial(group.clone()));
                     ui.close();
                 }
+                if menu_item(ui, "Make Atlas…", None).clicked() {
+                    cx.action = Some(TreeAction::MakeAtlas(group.clone()));
+                    ui.close();
+                }
                 ui.separator();
             }
             create_items(ui, &dir, &mut cx.action);
@@ -3262,7 +3286,7 @@ fn tree_row(
         output.response.request_focus();
         let all = egui::text::CCursorRange::two(
             egui::text::CCursor::new(0),
-            egui::text::CCursor::new(rename.text.chars().count()),
+            egui::text::CCursor::new(rename.select),
         );
         output.state.cursor.set_char_range(Some(all));
         output.state.store(ui.ctx(), output.response.id);
@@ -3418,6 +3442,9 @@ fn apply_file_op(state: &mut UiState, project: &Project, op: FileOp) {
         FileOp::NewFolder(dir) => fileops::create_folder(&input, &dir)
             .map_err(|e| ("New Folder", e))
             .map(|path| (dir, path)),
+        FileOp::NewAtlas(dir) => fileops::create_atlas(&input, &dir)
+            .map_err(|e| ("New Atlas", e))
+            .map(|path| (dir, path)),
         FileOp::NewNoise(dir, kind) => fileops::create_noise(&input, &dir, kind)
             .map_err(|e| ("New Noise", e))
             .map(|path| (dir, path)),
@@ -3455,6 +3482,7 @@ fn apply_file_op(state: &mut UiState, project: &Project, op: FileOp) {
                 .unwrap_or_default();
             state.rename = Some(Rename {
                 path,
+                select: text.chars().count(),
                 text,
                 started: false,
             });
@@ -3484,7 +3512,22 @@ fn apply_file_op(state: &mut UiState, project: &Project, op: FileOp) {
             state.open.insert(dir);
             state.rescan = true;
             select(state, Location::Input, path.clone());
-            apply_file_op(state, project, FileOp::Rename(path));
+            // A new entry's name is selected without its extension; see
+            // docs/features/file-operations.md#new-folder.
+            let text = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let stem = match text.rfind('.') {
+                Some(i) if i > 0 => &text[..i],
+                _ => &text,
+            };
+            state.rename = Some(Rename {
+                path,
+                select: stem.chars().count(),
+                text,
+                started: false,
+            });
         }
         Err((what, e)) => state.notice = Some(format!("{what} failed: {e}")),
     }
@@ -3667,6 +3710,52 @@ fn make_material_dialog(ctx: &egui::Context, state: &mut UiState, project: &Proj
                 text
             }
             Err(e) => format!("Make Material failed: {e}"),
+        },
+    );
+}
+
+/// The Make Atlas dialog and what accepting it does; see docs/features/groups.md#make-atlas.
+fn make_atlas_dialog(ctx: &egui::Context, state: &mut UiState, project: &Project) {
+    let Some(input) = project.input_dir() else {
+        state.make_atlas = None;
+        return;
+    };
+    let Some(plan) = &mut state.make_atlas else {
+        return;
+    };
+    match make_atlas::show(ctx, plan, &input) {
+        make_material::End::Open => return,
+        make_material::End::Cancel => {
+            state.make_atlas = None;
+            return;
+        }
+        make_material::End::Make => {}
+    }
+    let Some(plan) = state.make_atlas.take() else {
+        return;
+    };
+    state.notice = Some(
+        match fileops::make_atlas(&input, project.root.as_deref(), &plan) {
+            Ok((dir, fixed)) => {
+                state.open.insert(plan.source_dir());
+                state.open.insert(dir.clone());
+                state.rescan = true;
+                select(state, Location::Input, dir);
+                state.tree_scroll = true;
+                let n = plan.files.len();
+                let mut text = format!(
+                    "Made atlas {} from {n} file{}",
+                    plan.name,
+                    if n == 1 { "" } else { "s" }
+                );
+                match fixed {
+                    0 => {}
+                    1 => text += "; fixed paths in 1 file",
+                    k => text += &format!("; fixed paths in {k} files"),
+                }
+                text
+            }
+            Err(e) => format!("Make Atlas failed: {e}"),
         },
     );
 }

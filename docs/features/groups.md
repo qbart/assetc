@@ -162,7 +162,7 @@ the selected files in a new [atlas](atlases.md) folder as its frames.
 | **Name** | the [guessed name](#atlas-name) |
 | **Packing** | `Grid` (a dropdown: `Grid`, `Pack`, as in [Settings](atlases.md#settings)) |
 | **Pad frame numbers** (shown when it renames a file) | on |
-| the frames: one row per file | its index, its frame name, and the file's name before, in `TEXT_WEAK`, when it is renamed |
+| the frames: one row per file | its index (`TEXT_WEAK`), its frame name, and `was <file name>` in `TEXT_WEAK` when the file is renamed |
 
 Below the list, in `TEXT_WEAK`: `Goes to <folder>/<name>.atlas`, relative
 to the input directory, where `<folder>` is the files' folder (the first
@@ -175,11 +175,12 @@ order the atlas will have.
 ### Atlas name
 
 The longest start the selected files' names (without extension) share, cut
-at a separator (`_`, `-`, `.`, space) or the end of a name, then without
-trailing separators and trailing pieces that are only digits; `.` becomes
-`_`. `run_01.png`, `run_02.png` → `run`; `icon_sword.png`,
-`icon_shield.png` → `icon`; one file `explosion_07.png` → `explosion`.
-With nothing shared, `atlas`.
+at a separator (`_`, `-`, `.`, space), where a number starts or at the end
+of a name, then without trailing separators and trailing pieces that are
+only digits; `.` becomes `_`. `run_01.png`, `run_02.png` → `run`;
+`run01.png`, `run02.png` → `run`; `icon_sword.png`, `icon_shield.png` →
+`icon`; one file `explosion_07.png` → `explosion`. With nothing shared (or
+only a number), `atlas`.
 
 ### Frame numbers
 

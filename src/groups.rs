@@ -1,5 +1,5 @@
-//! Making one asset from several selected files: so far a PBR material from textures; see
-//! docs/features/groups.md.
+//! Making one asset from several selected files: a PBR material from textures, an atlas from
+//! images; see docs/features/groups.md.
 
 use std::path::{Path, PathBuf};
 
@@ -312,6 +312,169 @@ impl MaterialPlan {
     }
 }
 
+/// The atlas name the files named `stems` (without extensions) share; see
+/// docs/features/groups.md#atlas-name.
+pub fn guess_atlas_name(stems: &[&str]) -> String {
+    let Some(first) = stems.first() else {
+        return "atlas".into();
+    };
+    let mut len = stems.iter().fold(first.len(), |len, stem| {
+        first
+            .char_indices()
+            .zip(stem.chars())
+            .take_while(|((_, a), b)| a == b)
+            .last()
+            .map_or(0, |((i, a), _)| i + a.len_utf8())
+            .min(len)
+    });
+    // Cut back to a separator, where a number starts, or the end of every name.
+    let at_boundary = |len: usize| {
+        let number_starts = !first[..len].ends_with(|c: char| c.is_ascii_digit());
+        stems.iter().all(|s| {
+            s.len() == len
+                || s[len..].starts_with(SEPARATORS)
+                || (number_starts && s[len..].starts_with(|c: char| c.is_ascii_digit()))
+        })
+    };
+    while len > 0 && !at_boundary(len) {
+        len = first[..len].char_indices().last().map_or(0, |(i, _)| i);
+    }
+    let mut name = first[..len].trim_end_matches(SEPARATORS);
+    loop {
+        let (head, last) = name.rsplit_once(SEPARATORS).unwrap_or(("", name));
+        if last.is_empty() || !last.bytes().all(|b| b.is_ascii_digit()) {
+            break;
+        }
+        name = head.trim_end_matches(SEPARATORS);
+    }
+    match name.replace('.', "_") {
+        name if name.is_empty() => "atlas".into(),
+        name => name,
+    }
+}
+
+/// Where the last run of digits in `stem` is.
+fn number(stem: &str) -> Option<std::ops::Range<usize>> {
+    let end = stem.rfind(|c: char| c.is_ascii_digit())? + 1;
+    let start = stem[..end]
+        .rfind(|c: char| !c.is_ascii_digit())
+        .map_or(0, |i| i + 1);
+    Some(start..end)
+}
+
+/// An atlas about to be made from selected files; see docs/features/groups.md#make-atlas.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AtlasPlan {
+    pub name: String,
+    /// The files, in tree order.
+    pub files: Vec<PathBuf>,
+    pub packing: crate::atlas::Packing,
+    /// Pad frame numbers to one length; see docs/features/groups.md#frame-numbers.
+    pub pad: bool,
+}
+
+impl AtlasPlan {
+    pub fn new(files: Vec<PathBuf>) -> Self {
+        let stems: Vec<&str> = files.iter().map(|f| stem(f)).collect();
+        Self {
+            name: guess_atlas_name(&stems),
+            files,
+            packing: crate::atlas::Packing::Grid,
+            pad: true,
+        }
+    }
+
+    /// The longest number in the files' names.
+    fn width(&self) -> usize {
+        self.files
+            .iter()
+            .filter_map(|f| number(stem(f)).map(|r| r.len()))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// `file`'s name with its number padded to `width`.
+    fn padded(file: &Path, width: usize) -> String {
+        let name = file
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        match number(stem(file)) {
+            Some(r) if r.len() < width => {
+                format!("{}{}{}", &name[..r.start], "0".repeat(width - r.len()), &name[r.start..])
+            }
+            _ => name,
+        }
+    }
+
+    /// Whether padding renames a file (the option is shown only then).
+    pub fn pads(&self) -> bool {
+        let width = self.width();
+        self.files
+            .iter()
+            .any(|f| number(stem(f)).is_some_and(|r| r.len() < width))
+    }
+
+    /// The name `file` gets in the atlas folder.
+    pub fn file_name(&self, file: &Path) -> String {
+        Self::padded(file, if self.pad { self.width() } else { 0 })
+    }
+
+    /// The files' folder, or the first file's when they come from several.
+    pub fn source_dir(&self) -> PathBuf {
+        self.files
+            .first()
+            .and_then(|f| f.parent())
+            .unwrap_or(Path::new(""))
+            .to_path_buf()
+    }
+
+    /// The atlas folder made.
+    pub fn folder(&self) -> PathBuf {
+        self.source_dir().join(format!("{}.atlas", self.name))
+    }
+
+    /// Each file and its name in the atlas folder, in frame order (by that name).
+    pub fn frames(&self) -> Vec<(PathBuf, String)> {
+        let mut frames: Vec<(PathBuf, String)> = self
+            .files
+            .iter()
+            .map(|f| (f.clone(), self.file_name(f)))
+            .collect();
+        frames.sort_by(|a, b| a.1.cmp(&b.1));
+        frames
+    }
+
+    /// Why the atlas cannot be made as it is; empty when it can.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.name.trim().is_empty() {
+            out.push("Name the atlas".into());
+        } else if self.name.contains(['/', '\\', '.']) || self.name != self.name.trim() {
+            out.push("The name cannot contain / \\ or .".into());
+        } else if self.folder().exists() {
+            out.push(exists(&self.folder()));
+        }
+        let mut seen: Vec<String> = Vec::new();
+        for (_, name) in self.frames() {
+            let frame = crate::build::strip_extension(&name).to_owned();
+            let problem = format!("Two frames named {frame}");
+            if seen.contains(&frame) && !out.contains(&problem) {
+                out.push(problem);
+            }
+            seen.push(frame);
+        }
+        out
+    }
+
+    /// The `atlas.toml` written: the chosen packing, the other settings' defaults.
+    pub fn config(&self) -> crate::atlas::AtlasConfig {
+        let mut config = crate::atlas::AtlasConfig::default();
+        config.settings.packing = self.packing;
+        config
+    }
+}
+
 fn exists(path: &Path) -> String {
     let name = |p: &Path| {
         p.file_name()
@@ -474,4 +637,53 @@ mod tests {
         plan.name = "a.b".into();
         assert_eq!(plan.problems(), ["The name cannot contain / \\ or ."]);
     }
+
+    #[test]
+    fn atlas_names() {
+        let name = |stems: &[&str]| guess_atlas_name(stems);
+        assert_eq!(name(&["run_01", "run_02", "run_10"]), "run");
+        assert_eq!(name(&["icon_sword", "icon_shield"]), "icon");
+        assert_eq!(name(&["explosion_07"]), "explosion");
+        assert_eq!(name(&["run01", "run02"]), "run");
+        assert_eq!(name(&["walk-1", "walk-2"]), "walk");
+        assert_eq!(name(&["a.b_1", "a.b_2"]), "a_b");
+        assert_eq!(name(&["sword", "shield"]), "atlas");
+        assert_eq!(name(&["007"]), "atlas");
+        assert_eq!(name(&[]), "atlas");
+    }
+
+    #[test]
+    fn atlas_frames_pad_numbers() {
+        let files = ["fx/run_1.png", "fx/run_10.png", "fx/run_2.png", "fx/idle.png"]
+            .map(PathBuf::from)
+            .to_vec();
+        let mut plan = AtlasPlan::new(files);
+        assert_eq!(plan.name, "atlas");
+        assert_eq!(plan.folder(), Path::new("fx/atlas.atlas"));
+        assert!(plan.pads());
+        let names = |plan: &AtlasPlan| -> Vec<String> {
+            plan.frames().into_iter().map(|(_, n)| n).collect()
+        };
+        assert_eq!(names(&plan), ["idle.png", "run_01.png", "run_02.png", "run_10.png"]);
+        plan.pad = false;
+        assert_eq!(names(&plan), ["idle.png", "run_1.png", "run_10.png", "run_2.png"]);
+        let even = AtlasPlan::new(["a_01.png", "a_02.png"].map(PathBuf::from).to_vec());
+        assert!(!even.pads());
+    }
+
+    #[test]
+    fn atlas_problems() {
+        let mut plan = AtlasPlan::new(["x/a.png", "x/a.tga"].map(PathBuf::from).to_vec());
+        assert_eq!(plan.problems(), ["Two frames named a"]);
+        plan.name = String::new();
+        assert_eq!(plan.problems()[0], "Name the atlas");
+        plan.name = "a.b".into();
+        assert_eq!(plan.problems()[0], "The name cannot contain / \\ or .");
+        let mut plan = AtlasPlan::new(["x/f_1.png", "x/f_01.png"].map(PathBuf::from).to_vec());
+        assert!(plan.pads());
+        assert_eq!(plan.problems(), ["Two frames named f_01"]);
+        plan.pad = false;
+        assert!(plan.problems().is_empty());
+    }
+
 }

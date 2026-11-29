@@ -67,7 +67,7 @@ fn weak(text: &str) -> RichText {
 }
 
 /// `text` left-aligned in `width`, cut with … when longer.
-fn fixed(ui: &mut egui::Ui, width: f32, text: RichText) -> egui::Response {
+pub(super) fn fixed(ui: &mut egui::Ui, width: f32, text: RichText) -> egui::Response {
     ui.allocate_ui_with_layout(
         vec2(width, 20.0),
         Layout::left_to_right(Align::Center),

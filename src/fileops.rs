@@ -15,6 +15,15 @@ pub fn create_folder(input: &Path, dir: &Path) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Creates the empty atlas folder `atlas.atlas` (or `atlas 2.atlas`, …) in `dir`; see
+/// docs/features/atlases.md#creating.
+pub fn create_atlas(input: &Path, dir: &Path) -> Result<PathBuf, String> {
+    check_inside(input, dir, true)?;
+    let path = unique(dir, "atlas", ".atlas");
+    fs::create_dir(&path).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 /// Creates `<name>.anoise` (or `<name> 2.anoise`, …) in `dir` with the generator's defaults.
 pub fn create_noise(input: &Path, dir: &Path, kind: GeneratorKind) -> Result<PathBuf, String> {
     check_inside(input, dir, true)?;
@@ -495,6 +504,51 @@ pub fn make_material(
     Ok((amat, fixed))
 }
 
+/// Makes the atlas `plan` describes: creates its folder, moves the files into it with their
+/// companions, fixes paths and writes `atlas.toml`; see docs/features/groups.md#making-it-1.
+/// Returns the atlas folder and how many files had paths fixed.
+pub fn make_atlas(
+    input: &Path,
+    root: Option<&Path>,
+    plan: &crate::groups::AtlasPlan,
+) -> Result<(PathBuf, usize), String> {
+    if let Some(problem) = plan.problems().into_iter().next() {
+        return Err(problem);
+    }
+    let dir = plan.folder();
+    check_inside(input, &plan.source_dir(), true)?;
+    let mut moves = Vec::new();
+    for (file, name) in plan.frames() {
+        check_inside(input, &file, false)?;
+        if !file.is_file() {
+            return Err(format!("{} is not a file", name_of(&file)));
+        }
+        let to = dir.join(name);
+        let sidecar = crate::amod::path_for(&file);
+        if sidecar.is_file() {
+            moves.push((sidecar, crate::amod::path_for(&to)));
+        }
+        moves.extend(moved_mips(&file, &to));
+        moves.push((file, to));
+    }
+    fs::create_dir(&dir).map_err(|e| e.to_string())?;
+    let fixed = match relocate_all(input, root, &moves) {
+        Ok(fixed) => fixed,
+        Err(e) => {
+            let _ = fs::remove_dir(&dir);
+            return Err(e);
+        }
+    };
+    if let Err(e) = fs::write(dir.join(crate::atlas::CONFIG), plan.config().to_toml()) {
+        for (from, to) in moves.iter().rev() {
+            let _ = fs::rename(to, from);
+        }
+        let _ = fs::remove_dir(&dir);
+        return Err(e.to_string());
+    }
+    Ok((dir, fixed))
+}
+
 /// The file whose sidecar or `.amipmap` `path` is, when that file exists.
 fn sidecar_file(path: &Path) -> Option<PathBuf> {
     let main = path.with_extension("");
@@ -881,6 +935,47 @@ mod tests {
         };
         assert!(make_material(&input, None, &again).is_err());
         assert!(!input.join("sub/Again").exists());
+    }
+
+    #[test]
+    fn makes_atlases_from_selected_files() {
+        let (_dir, input) = input();
+        let write = |rel: &str, text: &str| fs::write(input.join(rel), text).unwrap();
+        for file in ["sub/run_1.png", "sub/run_1.png.amod", "sub/run_2.png", "sub/run_10.tga"] {
+            write(file, "x");
+        }
+        write("other.amat", "[textures]\nbase_color = \"sub/run_2.png\"\n");
+        assert_eq!(
+            create_atlas(&input, &input.join("sub")).unwrap(),
+            input.join("sub/atlas.atlas")
+        );
+        let files = ["run_1.png", "run_2.png", "run_10.tga"]
+            .map(|f| input.join("sub").join(f))
+            .to_vec();
+        let mut plan = crate::groups::AtlasPlan::new(files);
+        assert_eq!(plan.name, "run");
+        plan.packing = crate::atlas::Packing::Pack;
+        let (dir, fixed) = make_atlas(&input, None, &plan).unwrap();
+        assert_eq!((dir.clone(), fixed), (input.join("sub/run.atlas"), 1));
+        for file in ["run_01.png", "run_01.png.amod", "run_02.png", "run_10.tga"] {
+            assert!(dir.join(file).is_file(), "{file}");
+        }
+        assert!(!input.join("sub/run_1.png").exists());
+        let config = crate::atlas::AtlasConfig::read(&dir).unwrap();
+        assert_eq!(config.settings.packing, crate::atlas::Packing::Pack);
+        assert_eq!(
+            fs::read_to_string(input.join("other.amat")).unwrap(),
+            "[textures]\nbase_color = \"sub/run.atlas/run_02.png\"\n"
+        );
+        // Made again: the folder exists, nothing changes.
+        assert!(make_atlas(&input, None, &plan).is_err());
+        // The files are gone: nothing changes, no folder is left.
+        let again = crate::groups::AtlasPlan {
+            name: "again".into(),
+            ..plan
+        };
+        assert!(make_atlas(&input, None, &again).is_err());
+        assert!(!input.join("sub/again.atlas").exists());
     }
 
     #[test]
