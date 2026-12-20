@@ -168,7 +168,7 @@ Keybindings: [KEYS.md](KEYS.md). Layout and look: [docs/features/gui.md](docs/fe
 
 ```toml
 [dependencies]
-assetc = "0.9"
+assetc = "0.10"
 ```
 
 ```rust
@@ -190,7 +190,7 @@ The compiler itself is the unpublished `assetc-core` package at the repository r
 
 ```toml
 [dependencies]
-assetc-colors = "0.9"
+assetc-colors = "0.10"
 ```
 
 See [docs/features/colors.md](docs/features/colors.md) and [colors/README.md](colors/README.md).
@@ -201,7 +201,7 @@ See [docs/features/colors.md](docs/features/colors.md) and [colors/README.md](co
 
 ```toml
 [dependencies]
-assetc-atlas = "0.9"
+assetc-atlas = "0.10"
 ```
 
 See [docs/features/atlas-crate.md](docs/features/atlas-crate.md) and [atlas/README.md](atlas/README.md).
@@ -212,7 +212,7 @@ See [docs/features/atlas-crate.md](docs/features/atlas-crate.md) and [atlas/READ
 
 ```toml
 [dependencies]
-assetc-noise = "0.9"
+assetc-noise = "0.10"
 ```
 
 See [docs/features/noise-crate.md](docs/features/noise-crate.md) and [noise/README.md](noise/README.md).
@@ -223,7 +223,7 @@ See [docs/features/noise-crate.md](docs/features/noise-crate.md) and [noise/READ
 
 ```toml
 [dependencies]
-assetc-mips = "0.9"
+assetc-mips = "0.10"
 ```
 
 See [docs/features/mips-crate.md](docs/features/mips-crate.md) and [mips/README.md](mips/README.md).
@@ -234,7 +234,7 @@ See [docs/features/mips-crate.md](docs/features/mips-crate.md) and [mips/README.
 
 ```toml
 [dependencies]
-assetc-mesh = "0.9"
+assetc-mesh = "0.10"
 ```
 
 See [docs/features/mesh-crate.md](docs/features/mesh-crate.md) and [mesh/README.md](mesh/README.md).
@@ -245,7 +245,7 @@ See [docs/features/mesh-crate.md](docs/features/mesh-crate.md) and [mesh/README.
 
 ```toml
 [dependencies]
-assetc-collider = "0.9"
+assetc-collider = "0.10"
 ```
 
 See [docs/features/collider-crate.md](docs/features/collider-crate.md) and [collider/README.md](collider/README.md).
@@ -256,7 +256,7 @@ See [docs/features/collider-crate.md](docs/features/collider-crate.md) and [coll
 
 ```toml
 [dependencies]
-assetc-ibl = "0.9"
+assetc-ibl = "0.10"
 ```
 
 See [docs/features/ibl-crate.md](docs/features/ibl-crate.md) and [ibl/README.md](ibl/README.md).
