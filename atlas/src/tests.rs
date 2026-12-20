@@ -36,7 +36,10 @@ fn large_frames_fail_without_resize() {
         cell_height: 8,
         ..Settings::default()
     };
-    let error = pack(&settings, vec![("wide".into(), Image::filled(32, 16, [9; 4]))]);
+    let error = pack(
+        &settings,
+        vec![("wide".into(), Image::filled(32, 16, [9; 4]))],
+    );
     assert_eq!(
         error.unwrap_err(),
         Error::FrameLargerThanCell {
@@ -153,7 +156,11 @@ fn slicing_inverts_grid_packing() {
     let sliced = slice(&settings, packed.image.clone()).unwrap();
     let names: Vec<&str> = sliced.frames.iter().map(|f| f.name.as_str()).collect();
     assert_eq!(names, ["0", "1", "3"]);
-    for (s, p) in sliced.frames.iter().zip([0, 1, 3].map(|i| &packed.frames[i])) {
+    for (s, p) in sliced
+        .frames
+        .iter()
+        .zip([0, 1, 3].map(|i| &packed.frames[i]))
+    {
         assert_eq!((s.x, s.y, s.width, s.height), (p.x, p.y, p.width, p.height));
     }
     assert_eq!(sliced.frame_image(2), Some(square(8, [0, 0, 255, 255])));
