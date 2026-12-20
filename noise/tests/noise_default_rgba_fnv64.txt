@@ -1,0 +1,13 @@
+Checkerboard a2faa078f15a2325
+Uniform b1e640fa7c169def
+Value 35aeb404db86a899
+Perlin 7d1e9ff3fe073fff
+Simplex 4a11b3237f6a766e
+Fbm 5aeea41e3664318b
+Voronoi 97fb2a4c3c34031f
+PerlinWorley e2a55e5566cd56e2
+Musgrave f77da7ef06911a14
+Ridged f2fd4529538d833f
+Curl 7f20605b4d5c3336
+LevelsGamma 3464cf00bc8f6f1e
+Colorize ac8d12b67e738e04
