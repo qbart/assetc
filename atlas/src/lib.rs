@@ -536,7 +536,6 @@ pub fn slice(settings: &Settings, image: Image) -> Result<Atlas, Error> {
     })
 }
 
-
 /// The atlas size, rounded to powers of two when asked and to whole 4 × 4 blocks always (BC and
 /// ASTC textures must be), within the max size.
 fn rounded(settings: &Settings, width: u32, height: u32) -> Result<(u32, u32), Error> {
