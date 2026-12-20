@@ -13,4 +13,6 @@ keywords = ["gamedev", "noise", "procedural", "perlin", "texture"]
 categories = ["game-development", "graphics", "multimedia::images"]
 
 [dependencies]
+# Portable transcendental functions: std's sin, cos and pow differ between platforms.
+libm = "0.2"
 assetc-colors = { path = "../colors", version = "0.9.0" }

@@ -340,6 +340,9 @@ dependencies = [
 [[package]]
 name = "assetc-colors"
 version = "0.9.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "assetc-core"
@@ -407,6 +410,7 @@ name = "assetc-noise"
 version = "0.9.0"
 dependencies = [
  "assetc-colors",
+ "libm",
 ]
 
 [[package]]

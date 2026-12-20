@@ -466,14 +466,22 @@ fn basic(basis: Basis, u: f64, v: f64, (p, q): Periods, s: u32) -> f64 {
         Basis::Perlin => {
             let n = interpolate(x, y, Curve::Quintic, |i, j, dx, dy| {
                 let angle = TAU * unit(hash(wrap(i, p), wrap(j, q), s));
-                angle.cos() * dx + angle.sin() * dy
+                libm::cos(angle) * dx + libm::sin(angle) * dy
             });
             (0.5 + n * FRAC_1_SQRT_2).clamp(0.0, 1.0)
         }
         Basis::Simplex => {
             let (r, t) = (p as f64 / TAU, q as f64 / TAU);
             let (a, b) = (TAU * u, TAU * v);
-            let n = simplex4([r * a.cos(), r * a.sin(), t * b.cos(), t * b.sin()], s);
+            let n = simplex4(
+                [
+                    r * libm::cos(a),
+                    r * libm::sin(a),
+                    t * libm::cos(b),
+                    t * libm::sin(b),
+                ],
+                s,
+            );
             (0.5 + 0.5 * n).clamp(0.0, 1.0)
         }
     }
@@ -489,7 +497,7 @@ fn worley(u: f64, v: f64, (p, q): Periods, s: u32) -> f64 {
             let (wi, wj) = (wrap(ci, p), wrap(cj, q));
             let fx = ci as f64 + unit(hash(wi, wj, s));
             let fy = cj as f64 + unit(hash(wi, wj, s ^ SECOND));
-            nearest = nearest.min((fx - x).hypot(fy - y));
+            nearest = nearest.min(libm::hypot(fx - x, fy - y));
         }
     }
     nearest.clamp(0.0, 1.0)
@@ -513,8 +521,8 @@ fn grad4(index: u64) -> [f64; 4] {
 
 /// 4D simplex noise (Gustavson), about −1..1.
 fn simplex4(c: [f64; 4], s: u32) -> f64 {
-    let f4 = (5f64.sqrt() - 1.0) / 4.0;
-    let g4 = (5.0 - 5f64.sqrt()) / 20.0;
+    let f4 = (libm::sqrt(5.0) - 1.0) / 4.0;
+    let g4 = (5.0 - libm::sqrt(5.0)) / 20.0;
     let skew = c.iter().sum::<f64>() * f4;
     let cell = c.map(|v| (v + skew).floor() as i64);
     let unskew = cell.iter().sum::<i64>() as f64 * g4;
@@ -652,7 +660,7 @@ fn generate_field(kind: GeneratorKind, params: &Params, size: usize) -> Vec<[f64
         let ((p, q), m) = (periods(), lacunarity().pow(o));
         2.0 * basic(basis, u, v, (p * m, q * m), seed().wrapping_add(o)) - 1.0
     };
-    let multifractal_weight = |o: u32| (lacunarity() as f64).powf(-float("dimension") * o as f64);
+    let multifractal_weight = |o: u32| libm::pow(lacunarity() as f64, -float("dimension") * o as f64);
 
     match kind {
         GeneratorKind::Checkerboard => {
@@ -699,7 +707,10 @@ fn generate_field(kind: GeneratorKind, params: &Params, size: usize) -> Vec<[f64
         GeneratorKind::Ridged => {
             let (offset, gain) = (float("offset"), float("gain"));
             gray(&|u, v, _, _| {
-                let signal = |o: u32| (offset - octave(u, v, o).abs()).powi(2);
+                let signal = |o: u32| {
+                    let value = offset - octave(u, v, o).abs();
+                    value * value
+                };
                 let mut previous = signal(0);
                 let (mut sum, mut max) = (previous, offset * offset);
                 for o in 1..octaves() {
@@ -730,7 +741,10 @@ fn generate_field(kind: GeneratorKind, params: &Params, size: usize) -> Vec<[f64
                     [dy, -dx]
                 })
                 .collect();
-            let longest = vectors.iter().map(|[x, y]| x.hypot(*y)).fold(0.0, f64::max);
+            let longest = vectors
+                .iter()
+                .map(|[x, y]| libm::hypot(*x, *y))
+                .fold(0.0, f64::max);
             let scale = if longest > 0.0 { 1.0 / longest } else { 1.0 };
             vectors
                 .iter()
@@ -760,7 +774,7 @@ fn voronoi(
             let fy = cj as f64 + 0.5 + jitter * (unit(hash(wi, wj, s ^ SECOND)) - 0.5);
             let (dx, dy) = ((fx - x).abs(), (fy - y).abs());
             let d = match metric {
-                0 => dx.hypot(dy),
+                0 => libm::hypot(dx, dy),
                 1 => dx + dy,
                 _ => dx.max(dy),
             };

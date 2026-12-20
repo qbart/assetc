@@ -283,9 +283,7 @@ fn apply_modifier(m: &Modifier, pixels: &mut [[f64; 3]], width: usize, height: u
                 if white <= black {
                     if c >= black { 1.0 } else { 0.0 }
                 } else {
-                    ((c - black) / (white - black))
-                        .clamp(0.0, 1.0)
-                        .powf(1.0 / gamma)
+                    libm::pow(((c - black) / (white - black)).clamp(0.0, 1.0), 1.0 / gamma)
                 }
             });
         }

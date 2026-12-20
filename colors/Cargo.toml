@@ -13,3 +13,5 @@ keywords = ["gamedev", "color", "gradient", "srgb", "lut"]
 categories = ["game-development", "graphics", "multimedia::images"]
 
 [dependencies]
+# Portable pow: std's differs between platforms.
+libm = "0.2"
