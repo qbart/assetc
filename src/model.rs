@@ -47,7 +47,8 @@ fn unit_rotation(q: [f32; 4]) -> Option<[f32; 4]> {
 }
 
 /// Translation, rotation and scale of `m`, a mirrored one with a negative X scale. Not
-/// matma's `decompose`, which has no answer for scales of about 0.01 and smaller.
+/// matma's `decompose`, which has no answer for scales of about 0.01 and smaller. Skewed
+/// axes are squared to X; see docs/features/locators.md.
 fn decompose(m: &float4x4) -> aanim::Local {
     let basis = m.upper_left();
     let [x, y, z] = [0, 1, 2].map(|c| basis.col(c));
@@ -55,7 +56,9 @@ fn decompose(m: &float4x4) -> aanim::Local {
     if basis.determinant() < 0.0 {
         scale.x = -scale.x;
     }
-    let rotation = float3x3::from_cols([x / scale.x, y / scale.y, z / scale.z]);
+    let x = x / scale.x;
+    let z = float3::from(unit(x.cross(y / scale.y)));
+    let rotation = float3x3::from_cols([x, z.cross(x), z]);
     (
         m.col(3).xyz().to_array(),
         quat::from_mat3(rotation).normalize().to_array(),
@@ -1602,6 +1605,19 @@ pub(crate) mod tests {
             for (got, want) in r.iter().zip(turn).chain(s.iter().zip(scale)) {
                 assert!((got - want).abs() < 1e-6, "{scale:?}: {r:?} {s:?}");
             }
+        }
+    }
+
+    #[test]
+    fn skewed_transforms_keep_their_x_axis() {
+        let turn = quat::from_axis_angle(float3::new(1.0, 2.0, 3.0).normalize(), 1.0);
+        for scale in [[3.0, 1.0, 0.5], [-3.0, 1.0, 0.5]] {
+            let m = float4x4::from_scale(scale.into()) * float4x4::from_quat(turn);
+            let (_, r, s) = decompose(&m);
+            let r = quat::from_array(r);
+            assert!((r.length() - 1.0).abs() < 1e-6);
+            let x = r.rotate(float3::X) * s[0];
+            assert!((x - m.col(0).xyz()).length() < 1e-5, "{x:?} {m:?}");
         }
     }
 

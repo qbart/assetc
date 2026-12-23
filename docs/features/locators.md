@@ -56,7 +56,9 @@ Locators placed in a 3D package travel in the glTF itself:
 - **Parent**: the node's nearest ancestor that is a named joint of the first
   skin; its transform is the product of the local transforms of the node
   and of its ancestors below that joint. Without such an ancestor it is in
-  model space, with its transform from the scene's root.
+  model space, with its transform from the scene's root. A node turned under a
+  non-uniform scale has skewed axes, which no rotation gives: its X axis is
+  kept and the others are squared to it.
 - In scene order (depth-first, children in file order); a node whose name is
   already taken by an earlier one is skipped.
 
