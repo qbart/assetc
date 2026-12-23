@@ -4,7 +4,7 @@ members = [".", "sdk", "id", "colors", "schema", "atlas", "noise", "mips", "mesh
 # The compiler (CLI and GUI), not published; sdk/ (`assetc`), id/, colors/, schema/, atlas/, noise/, mips/, mesh/, collider/ and ibl/ are.
 [package]
 name = "assetc-core"
-version = "0.11.0"
+version = "0.11.1"
 edition = "2024"
 description = "Asset compiler for games: compresses textures (BC7/ASTC), packs PBR materials, optimizes meshes, bakes fonts and atlases into runtime-ready formats, and generates textures and PBR maps with AI"
 publish = false
@@ -14,15 +14,15 @@ name = "assetc"
 path = "src/main.rs"
 
 [dependencies]
-assetc-id = { path = "id", version = "0.11.0" }
-assetc-colors = { path = "colors", version = "0.11.0" }
-assetc-schema = { path = "schema", version = "0.11.0" }
-assetc-atlas = { path = "atlas", version = "0.11.0" }
-assetc-noise = { path = "noise", version = "0.11.0" }
-assetc-mips = { path = "mips", version = "0.11.0" }
-assetc-mesh = { path = "mesh", version = "0.11.0" }
-assetc-collider = { path = "collider", version = "0.11.0" }
-assetc-ibl = { path = "ibl", version = "0.11.0" }
+assetc-id = { path = "id", version = "0.11.1" }
+assetc-colors = { path = "colors", version = "0.11.1" }
+assetc-schema = { path = "schema", version = "0.11.1" }
+assetc-atlas = { path = "atlas", version = "0.11.1" }
+assetc-noise = { path = "noise", version = "0.11.1" }
+assetc-mips = { path = "mips", version = "0.11.1" }
+assetc-mesh = { path = "mesh", version = "0.11.1" }
+assetc-collider = { path = "collider", version = "0.11.1" }
+assetc-ibl = { path = "ibl", version = "0.11.1" }
 ab_glyph = "0.2.32"
 base64 = "0.23.1"
 # Only to turn on `pure`: Bevy's copy is then built without C or assembly.

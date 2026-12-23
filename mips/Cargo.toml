@@ -1,6 +1,6 @@
 [package]
 name = "assetc-mips"
-version = "0.11.0"
+version = "0.11.1"
 edition = "2024"
 rust-version = "1.88"
 authors = ["Bartłomiej Wójtowicz"]
@@ -13,4 +13,4 @@ keywords = ["gamedev", "mipmap", "texture", "alpha", "graphics"]
 categories = ["game-development", "graphics", "multimedia::images"]
 
 [dependencies]
-assetc-colors = { path = "../colors", version = "0.11.0" }
+assetc-colors = { path = "../colors", version = "0.11.1" }

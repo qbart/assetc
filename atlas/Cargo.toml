@@ -1,6 +1,6 @@
 [package]
 name = "assetc-atlas"
-version = "0.11.0"
+version = "0.11.1"
 edition = "2024"
 rust-version = "1.88"
 authors = ["Bartłomiej Wójtowicz"]
@@ -19,6 +19,6 @@ default = ["resize"]
 resize = ["dep:imgio"]
 
 [dependencies]
-assetc-colors = { path = "../colors", version = "0.11.0" }
+assetc-colors = { path = "../colors", version = "0.11.1" }
 # Frames scaled into grid cells: Lanczos-3, weighted by alpha. No file formats.
 imgio = { version = "0.1.0", default-features = false, optional = true }
