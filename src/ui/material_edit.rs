@@ -1097,7 +1097,7 @@ mod tests {
     fn tiles_read_every_map_in_slot_order() {
         let dir = tempfile::tempdir().unwrap();
         let png = |name: &str| {
-            crate::imagefile::tests::png(
+            crate::testing::png(
                 &dir.path().join(name),
                 &crate::imagefile::Image::filled(2, 2, [10, 20, 30, 0]),
             )

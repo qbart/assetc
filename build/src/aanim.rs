@@ -281,7 +281,7 @@ pub type Local = ([f32; 3], [f32; 4], [f32; 3]);
 /// The clip's joint transforms at `time`, from `rest` (the bind pose) for joints its
 /// channels leave alone; see docs/features/models.md#compiled-animation-preview.
 pub fn sample(clip: &Clip, time: f32, rest: &[Local]) -> Vec<Local> {
-    use bevy::math::{Quat, Vec3, Vec4};
+    use matma::{float3, quat};
     let mut out = rest.to_vec();
     for channel in &clip.channels {
         let Some(local) = out.get_mut(channel.joint as usize) else {
@@ -310,11 +310,11 @@ pub fn sample(clip: &Clip, time: f32, rest: &[Local]) -> Vec<Local> {
         };
         match (channel.path, n) {
             (1, 4) => {
-                let q = |v: &[f32]| Quat::from_vec4(Vec4::new(v[0], v[1], v[2], v[3])).normalize();
+                let q = |v: &[f32]| quat::new(v[0], v[1], v[2], v[3]).normalize();
                 local.1 = q(value(a)).slerp(q(value(b)), f).to_array();
             }
             (path, 3) => {
-                let v = |v: &[f32]| Vec3::new(v[0], v[1], v[2]);
+                let v = |v: &[f32]| float3::new(v[0], v[1], v[2]);
                 let at = v(value(a)).lerp(v(value(b)), f).to_array();
                 if path == 0 {
                     local.0 = at;

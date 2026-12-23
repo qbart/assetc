@@ -211,11 +211,20 @@ pub const PROJECTS: [Project; 32] = [
 mod tests {
     use super::*;
 
-    /// Every dependency in Cargo.toml is credited, by itself or through the project it is
+    /// Every dependency of the program and the compiler is credited, by itself or through the project it is
     /// part of.
     #[test]
     fn every_dependency_is_listed() {
-        let manifest: toml::Table = include_str!("../Cargo.toml").parse().unwrap();
+        let dependencies = [
+            include_str!("../Cargo.toml"),
+            include_str!("../build/Cargo.toml"),
+        ]
+        .into_iter()
+        .flat_map(|text| {
+            let manifest: toml::Table = text.parse().unwrap();
+            let names = manifest["dependencies"].as_table().unwrap().keys();
+            names.cloned().collect::<Vec<_>>()
+        });
         fn part_of(name: &str) -> &str {
             match name {
                 "egui_extras" => "egui",
@@ -225,12 +234,12 @@ mod tests {
                 other => other,
             }
         }
-        for name in manifest["dependencies"].as_table().unwrap().keys() {
+        for name in dependencies {
             // assetc's own crates, not open source it uses.
             if name.starts_with("assetc-") {
                 continue;
             }
-            let listed = part_of(name);
+            let listed = part_of(&name);
             assert!(
                 PROJECTS.iter().any(|p| p.name.eq_ignore_ascii_case(listed)),
                 "{name} is not in the Open source list"

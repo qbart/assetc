@@ -359,7 +359,7 @@ fn write_data(o: &mut Map<String, Value>, data: &Properties) {
 }
 
 /// A node's keys in the written form; other keys are added after.
-pub(crate) fn write_node(n: &Node) -> Map<String, Value> {
+pub fn write_node(n: &Node) -> Map<String, Value> {
     let mut o = Map::new();
     o.insert("id".into(), n.id.clone().into());
     if !n.label.is_empty() {
@@ -375,7 +375,7 @@ pub(crate) fn write_node(n: &Node) -> Map<String, Value> {
     o
 }
 
-pub(crate) fn parse_node(value: Value) -> Result<Node, String> {
+pub fn parse_node(value: Value) -> Result<Node, String> {
     let Value::Object(mut o) = value else {
         return Err("not an object".into());
     };

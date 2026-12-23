@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use bevy::math::Vec3;
+use matma::{float2, float3};
 
 use crate::texture::{ColorSpace, Image};
 use assetc_mesh::distance::{Measure, Point};
@@ -554,7 +554,7 @@ pub use assetc_colors::heat::heat;
 /// A dab of the brush: a sphere in the posed model's space.
 #[derive(Debug, Clone, Copy)]
 pub struct Brush {
-    pub center: Vec3,
+    pub center: float3,
     pub radius: f32,
     /// 0–1: the part of the radius at full strength.
     pub hardness: f32,
@@ -597,7 +597,7 @@ struct Stroke {
     base: Vec<u8>,
     weights: Vec<f32>,
     /// The last dab's center, to fill the stroke in between.
-    last: Option<Vec3>,
+    last: Option<float3>,
     /// A stroke that builds up: per texel, the last dab that reached it and the largest
     /// falloff (of 65535) it got from that dab, so a texel two triangles share gets a dab
     /// once. Empty until such a dab paints.
@@ -661,7 +661,7 @@ impl Canvas {
 
     /// The centers of the dabs from the stroke's last dab to `center`, a quarter of the
     /// radius apart, ending at `center`; starts a stroke when none is in progress.
-    pub fn dab_centers(&mut self, center: Vec3, radius: f32) -> Vec<Vec3> {
+    pub fn dab_centers(&mut self, center: float3, radius: f32) -> Vec<float3> {
         let size = self.size as usize;
         let stroke = self.stroke.get_or_insert_with(|| Stroke {
             base: self.pixels.clone(),
@@ -700,7 +700,7 @@ impl Canvas {
 
     /// Paints the texels of the triangle with posed corners `corners` and `TEXCOORD_0`
     /// coordinates `uvs` that `brush` reaches; see docs/features/texture-paint.md#painting.
-    pub fn paint_triangle(&mut self, corners: [Vec3; 3], uvs: [[f32; 2]; 3], brush: &Brush) {
+    pub fn paint_triangle(&mut self, corners: [float3; 3], uvs: [[f32; 2]; 3], brush: &Brush) {
         let size = self.size as usize;
         let s = self.size as f32;
         let r = brush.radius;
@@ -712,9 +712,9 @@ impl Canvas {
             return;
         }
         let [p0, p1, p2] = corners;
-        let [t0, t1, t2] = uvs.map(|[u, v]| bevy::math::Vec2::new(u * s, v * s));
+        let [t0, t1, t2] = uvs.map(|[u, v]| float2::new(u * s, v * s));
         let (f1, f2) = (t1 - t0, t2 - t0);
-        let area = f1.perp_dot(f2);
+        let area = perp_dot(f1, f2);
         if area.abs() < 1e-9 {
             return;
         }
@@ -732,7 +732,7 @@ impl Canvas {
         let (g11, g12, g22) = (e1.dot(e1), e1.dot(e2), e2.dot(e2));
         let det = g11 * g22 - g12 * g12;
         // A vector in the plane, in texels.
-        let to_texels = |v: Vec3| {
+        let to_texels = |v: float3| {
             let (a, b) = (e1.dot(v), e2.dot(v));
             let l1 = (g22 * a - g12 * b) / det;
             let l2 = (g11 * b - g12 * a) / det;
@@ -742,9 +742,9 @@ impl Canvas {
         let b = n.cross(a);
         let (ga, gb) = (to_texels(a), to_texels(b));
         let mid = t0 + to_texels(projected - p0);
-        let half = bevy::math::Vec2::new(ga.x.hypot(gb.x), ga.y.hypot(gb.y)) * disk;
-        let lo = t0.min(t1).min(t2).max(mid - half) - 1.0;
-        let hi = t0.max(t1).max(t2).min(mid + half) + 1.0;
+        let half = float2::new(ga.x.hypot(gb.x), ga.y.hypot(gb.y)) * disk;
+        let lo = t0.min(t1).min(t2).max(mid - half) - float2::splat(1.0);
+        let hi = t0.max(t1).max(t2).min(mid + half) + float2::splat(1.0);
         if lo.x > hi.x || lo.y > hi.y {
             return;
         }
@@ -762,9 +762,9 @@ impl Canvas {
         let mut touched: Option<[u32; 4]> = None;
         for y in y0..=y1 {
             for x in x0..=x1 {
-                let c = bevy::math::Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-                let l1 = (c - t0).perp_dot(f2) / area;
-                let l2 = f1.perp_dot(c - t0) / area;
+                let c = float2::new(x as f32 + 0.5, y as f32 + 0.5);
+                let l1 = perp_dot(c - t0, f2) / area;
+                let l2 = perp_dot(f1, c - t0) / area;
                 let l0 = 1.0 - l1 - l2;
                 let ls = [l0, l1, l2];
                 // Within a texel outside every edge.
@@ -907,8 +907,13 @@ fn falloff(d: f32, hardness: f32) -> f32 {
     1.0 - t * t * (3.0 - 2.0 * t)
 }
 
+/// Twice the signed area `a` and `b` span.
+fn perp_dot(a: float2, b: float2) -> f32 {
+    a.x * b.y - a.y * b.x
+}
+
 /// The point of triangle `abc` nearest to `p` (Ericson, Real-Time Collision Detection 5.1.5).
-fn closest_on_triangle(p: Vec3, [a, b, c]: [Vec3; 3]) -> Vec3 {
+fn closest_on_triangle(p: float3, [a, b, c]: [float3; 3]) -> float3 {
     let (ab, ac, ap) = (b - a, c - a, p - a);
     let (d1, d2) = (ab.dot(ap), ac.dot(ap));
     if d1 <= 0.0 && d2 <= 0.0 {
@@ -951,10 +956,10 @@ mod tests {
     /// A unit square in the XY plane mapped onto the whole texture (v down as y goes up).
     fn paint_square(canvas: &mut Canvas, brush: &Brush) {
         let corners = [
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(1.0, 0.0, 0.0),
-            Vec3::new(1.0, 1.0, 0.0),
-            Vec3::new(0.0, 1.0, 0.0),
+            float3::new(0.0, 0.0, 0.0),
+            float3::new(1.0, 0.0, 0.0),
+            float3::new(1.0, 1.0, 0.0),
+            float3::new(0.0, 1.0, 0.0),
         ];
         let uvs = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
         for [a, b, c] in [[0, 1, 2], [0, 2, 3]] {
@@ -971,7 +976,7 @@ mod tests {
         canvas.pixels[i..i + 4].try_into().unwrap()
     }
 
-    fn brush(center: Vec3, target: Target) -> Brush {
+    fn brush(center: float3, target: Target) -> Brush {
         Brush {
             center,
             radius: 0.25,
@@ -984,7 +989,7 @@ mod tests {
     #[test]
     fn paints_texels_inside_the_sphere() {
         let mut canvas = quad_canvas(16);
-        let center = Vec3::new(0.5, 0.5, 0.0);
+        let center = float3::new(0.5, 0.5, 0.0);
         canvas.dab_centers(center, 0.25);
         paint_square(&mut canvas, &brush(center, Target::Color([255, 0, 0, 255])));
         assert_eq!(texel(&canvas, 8, 8), [255, 0, 0, 255]);
@@ -997,7 +1002,7 @@ mod tests {
     #[test]
     fn channels_paint_alone_and_strokes_do_not_build_up() {
         let mut canvas = quad_canvas(8);
-        let center = Vec3::new(0.5, 0.5, 0.0);
+        let center = float3::new(0.5, 0.5, 0.0);
         let mut b = brush(center, Target::Channel(1, 255));
         b.strength = 0.5;
         canvas.dab_centers(center, 0.25);
@@ -1014,7 +1019,7 @@ mod tests {
     #[test]
     fn weights_build_up_to_the_limit_and_come_off_again() {
         let mut canvas = quad_canvas(8);
-        let center = Vec3::new(0.5, 0.5, 0.0);
+        let center = float3::new(0.5, 0.5, 0.0);
         // Each dab brings a tenth, once, also to the texels both triangles reach; smaller
         // than one step of a texel, a thousandth.
         let mut b = brush(center, Target::Add(1, 128));
@@ -1075,7 +1080,7 @@ mod tests {
     #[test]
     fn far_triangles_are_left_alone() {
         let mut canvas = quad_canvas(8);
-        let center = Vec3::new(0.5, 0.5, 5.0);
+        let center = float3::new(0.5, 0.5, 5.0);
         canvas.dab_centers(center, 0.25);
         paint_square(&mut canvas, &brush(center, Target::Color([255; 4])));
         assert!(canvas.is_blank());
@@ -1085,10 +1090,10 @@ mod tests {
     #[test]
     fn strokes_fill_in_between() {
         let mut canvas = quad_canvas(8);
-        assert_eq!(canvas.dab_centers(Vec3::ZERO, 1.0).len(), 1);
-        let between = canvas.dab_centers(Vec3::X, 1.0);
+        assert_eq!(canvas.dab_centers(float3::splat(0.0), 1.0).len(), 1);
+        let between = canvas.dab_centers(float3::new(1.0, 0.0, 0.0), 1.0);
         assert_eq!(between.len(), 4);
-        assert_eq!(*between.last().unwrap(), Vec3::X);
+        assert_eq!(*between.last().unwrap(), float3::new(1.0, 0.0, 0.0));
     }
 
     #[test]

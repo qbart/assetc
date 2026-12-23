@@ -1587,7 +1587,7 @@ fn clips(document: &Document, read: &Read<'_>) -> Result<Vec<aanim::Clip>, Strin
 pub(crate) mod tests {
     use super::*;
 
-    const FOX: &[u8] = include_bytes!("../samples/Fox.glb");
+    const FOX: &[u8] = include_bytes!("../../samples/Fox.glb");
 
     fn row<'a>(rows: &'a [(&str, String)], label: &str) -> &'a str {
         &rows.iter().find(|(l, _)| *l == label).unwrap().1
@@ -1712,7 +1712,7 @@ pub(crate) mod tests {
     }
 
     /// One triangle without normals, under a node moved by +10 on X, with a named material.
-    pub(crate) fn static_triangle() -> String {
+    pub fn static_triangle() -> String {
         let floats: Vec<u8> = [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
             .iter()
             .flat_map(|f| f.to_le_bytes())

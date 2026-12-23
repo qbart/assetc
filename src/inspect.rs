@@ -9,6 +9,7 @@ use crate::gradient::{CellGrid, Gradients, is_gradient};
 use crate::hash::fnv1a64;
 use crate::lut::Lut;
 use crate::material::{self, AlphaMode, HeightMode};
+use crate::pack::format_size;
 use crate::palette::{Palette, is_palette};
 use crate::plan::{self, Job, join, split_dir};
 use crate::texture::{self, ColorSpace, Image};
@@ -1857,20 +1858,6 @@ pub fn fit_within(image: Image, max_side: u32) -> Image {
     crate::imagefile::resize(&image, nw, nh, crate::imagefile::Resample::Bilinear)
 }
 
-pub fn format_size(bytes: u64) -> String {
-    const UNITS: [&str; 3] = ["KiB", "MiB", "GiB"];
-    if bytes < 1024 {
-        return format!("{bytes} B");
-    }
-    let mut value = bytes as f64 / 1024.0;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    format!("{value:.1} {}", UNITS[unit])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1888,7 +1875,7 @@ mod tests {
 
     fn png(path: &Path, w: u32, h: u32) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        crate::imagefile::tests::png(path, &crate::imagefile::Image::filled(w, h, [1, 2, 3, 255]));
+        crate::testing::png(path, &crate::imagefile::Image::filled(w, h, [1, 2, 3, 255]));
     }
 
     #[test]
@@ -1898,7 +1885,7 @@ mod tests {
         let input = project.input_dir().unwrap();
         let file = input.join("env/sky.exr");
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        crate::hdr::tests::write_exr(&file, 64, 32, |_, _| [1.0, 1.0, 1.0]);
+        crate::testing::exr(&file, 64, 32, [1.0; 3]);
 
         let i = inspect(&project, Location::Input, &file);
         assert_eq!(row(&i, "Face size"), "16 px");
@@ -1995,15 +1982,6 @@ mod tests {
     }
 
     #[test]
-    fn sizes_are_human_readable() {
-        assert_eq!(format_size(512), "512 B");
-        assert_eq!(format_size(1024), "1.0 KiB");
-        assert_eq!(format_size(12_595), "12.3 KiB");
-        assert_eq!(format_size(5 * 1024 * 1024), "5.0 MiB");
-        assert_eq!(format_size(3 << 40), "3072.0 GiB");
-    }
-
-    #[test]
     fn source_textures_not_in_whole_blocks_warn() {
         let dir = tempfile::tempdir().unwrap();
         let project = project(dir.path(), config::Textures::default());
@@ -2096,9 +2074,9 @@ mod tests {
         let project = project(dir.path(), Default::default());
         fs::create_dir_all(dir.path().join("assets")).unwrap();
         let file = |name: &str| dir.path().join("assets").join(name);
-        fs::write(file("rgb.jpg"), crate::imagefile::tests::JPEG).unwrap();
-        crate::imagefile::tests::gray_png(&file("gray.png"), 2, 2, 0, false);
-        crate::imagefile::tests::gray_png(&file("gray_alpha.png"), 2, 2, 0, true);
+        fs::write(file("rgb.jpg"), crate::testing::JPEG).unwrap();
+        crate::testing::gray_png(&file("gray.png"), 2, 2, 0, false);
+        crate::testing::gray_png(&file("gray_alpha.png"), 2, 2, 0, true);
         let channels = |name| inspect(&project, Location::Input, &file(name)).channels;
         assert_eq!(channels("rgb.jpg"), [true, true, true, false]);
         assert_eq!(channels("gray.png"), [false; 4]);

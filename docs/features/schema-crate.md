@@ -36,7 +36,7 @@ same problems with the same messages, the same JSON written back, the same
   (`rust-version`).
 - `schema/README.md` is both its crates.io page and the front page of its
   API docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and reads, checks,
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and reads, checks,
   writes and compiles every schema, data file and attached struct with it:
   what the crate holds is not also kept in the compiler. The compiler keeps
   the build (which files to compile, the cache), the Inspector and the

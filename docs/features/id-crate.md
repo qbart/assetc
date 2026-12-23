@@ -24,7 +24,7 @@ are names, not secrets or checksums.
   (`rust-version`).
 - `id/README.md` is both its crates.io page and the front page of its API
   docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`), [`assetc-schema`](schema-crate.md) and the
+- The compiler ([`assetc-build`](build-crate.md)), [`assetc-schema`](schema-crate.md) and the
   SDK depend on it by path; none of them keeps a hash of its own. The SDK
   re-exports `fnv1a64` as `assetc::hash::fnv1a64`.
 

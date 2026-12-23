@@ -38,13 +38,14 @@ use crate::preview3d::{
     CompiledUpload, CubemapUpload, MeshDisplay, MeshOverlay, ModelFrames, ModelStatus, Orbit,
     Preview3d, Shape, Upload,
 };
+use crate::project::{FileTrees, Listing, OpenProject};
 use crate::texture::Image;
 use crate::texture_paint;
 use crate::theme::{
     self, ACCENT, BG_BAR, BG_CENTER, BG_HEADER, BG_PANEL, CHANNEL_B, CHANNEL_G, CHANNEL_R,
     CHECKER_DARK, CHECKER_LIGHT, STROKE, TEXT, TEXT_WEAK,
 };
-use crate::tree::{FileTrees, Listing, Node};
+use crate::tree::Node;
 use crate::vertex_colors;
 
 mod anim;
@@ -992,7 +993,7 @@ impl InspectorTab {
     }
 }
 
-fn scan_trees(mut commands: Commands, project: Res<Project>) {
+fn scan_trees(mut commands: Commands, project: Res<OpenProject>) {
     commands.insert_resource(FileTrees::scan(&project));
     commands.insert_resource(Assets::load(&project));
 }
@@ -1001,7 +1002,7 @@ fn scan_trees(mut commands: Commands, project: Res<Project>) {
 fn shell(
     mut contexts: EguiContexts,
     mut state: ResMut<UiState>,
-    mut project: ResMut<Project>,
+    mut project: ResMut<OpenProject>,
     mut trees: ResMut<FileTrees>,
     mut assets: ResMut<Assets>,
     mut exit: MessageWriter<AppExit>,
@@ -1566,7 +1567,7 @@ fn shell(
             DialogEnd::Close => state.config = None,
             DialogEnd::Saved(loaded) => {
                 state.config = None;
-                *project = *loaded;
+                project.0 = *loaded;
                 state.build_marks = BuildMarks::default();
                 state.notice = Some(format!("Saved {}", crate::config::FILE_NAME));
                 state.rescan = true;
@@ -7488,7 +7489,10 @@ fn canvas_compiled_mesh(
         let camera = gizmo::ViewCamera::new(rect, &preview.orbit);
         let painter = ui.painter_at(rect);
         for (name, transform) in &mesh.locators {
-            if let Some((dot, ends)) = gizmo::marker(&camera, fit * *transform) {
+            if let Some((dot, ends)) = gizmo::marker(
+                &camera,
+                fit * Affine3A::from_mat4(Mat4::from_cols_array(transform)),
+            ) {
                 paint_marker(&painter, dot, &ends, name, false, TEXT);
             }
         }
@@ -7726,7 +7730,7 @@ fn chunks_view(ui: &mut Ui, rect: Rect, bytes: &[u8], chosen: &mut String) {
                     painter.text(
                         pos2(row.right() - 10.0, row.top() + 12.0),
                         Align2::RIGHT_CENTER,
-                        inspect::format_size(entry.size),
+                        crate::pack::format_size(entry.size),
                         FontId::proportional(12.0),
                         TEXT_WEAK,
                     );

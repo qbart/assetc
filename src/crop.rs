@@ -110,7 +110,8 @@ pub fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::imagefile::{Channels, Image, decode, encode_png, tests::JPEG};
+    use crate::imagefile::{Channels, Image, decode, encode_png};
+    use crate::testing::JPEG;
 
     fn pixel(image: &Image, x: u32, y: u32) -> [u8; 4] {
         let i = ((y * image.width + x) * 4) as usize;

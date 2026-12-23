@@ -8,7 +8,6 @@ use ttf_parser::{Face, name_id};
 
 use crate::msdf::Edge;
 use crate::texture::Image;
-use crate::theme::{TEXT, TEXT_WEAK};
 
 const PANGRAM: &str = "The quick brown fox jumps over the lazy dog";
 /// Waterfall em sizes, px.
@@ -19,6 +18,10 @@ const COLUMNS: usize = 16;
 const CELL: usize = 64;
 const GRID_SIZE: f32 = 40.0;
 const MAX_CHARACTERS: usize = 1024;
+
+/// The preview's colors: `TEXT` and `TEXT_WEAK` of docs/features/gui.md#look.
+const TEXT: [u8; 3] = [0xD4, 0xD4, 0xD8];
+const TEXT_WEAK: [u8; 3] = [0x7A, 0x7A, 0x82];
 
 /// Whether `file` is a font assetc reads (`*.ttf`, `*.otf`, any case).
 pub fn is_font(file: &Path) -> bool {
@@ -133,7 +136,7 @@ pub fn specimen(data: &[u8]) -> Result<Image, String> {
     }
 
     let left = MARGIN as usize;
-    let line = [TEXT_WEAK.r(), TEXT_WEAK.g(), TEXT_WEAK.b(), 77];
+    let line = [TEXT_WEAK[0], TEXT_WEAK[1], TEXT_WEAK[2], 77];
     let scale = em(&font, GRID_SIZE);
     let scaled = font.as_scaled(scale);
     for (i, (_, id)) in shown.iter().enumerate() {
@@ -212,7 +215,7 @@ impl Sheet {
             return;
         };
         let bounds = outlined.px_bounds();
-        let color = [TEXT.r(), TEXT.g(), TEXT.b()].map(f32::from);
+        let color = TEXT.map(f32::from);
         outlined.draw(|gx, gy, coverage| {
             let (x, y) = (
                 bounds.min.x as i64 + gx as i64,
@@ -638,7 +641,7 @@ pub fn cell(bytes: &[u8], name: &str, row: usize, column: usize) -> String {
 mod tests {
     use super::*;
 
-    const MONOGRAM: &[u8] = include_bytes!("../samples/monogram.ttf");
+    const MONOGRAM: &[u8] = include_bytes!("../../samples/monogram.ttf");
 
     fn row<'a>(rows: &'a [(&str, String)], label: &str) -> &'a str {
         &rows.iter().find(|(l, _)| *l == label).unwrap().1
@@ -673,11 +676,7 @@ mod tests {
         // Corners are margin: transparent.
         assert_eq!(pixels[0][3], 0);
         // Some text is drawn in the text color.
-        assert!(
-            pixels
-                .iter()
-                .any(|p| p[3] == 255 && p[..3] == [TEXT.r(), TEXT.g(), TEXT.b()])
-        );
+        assert!(pixels.iter().any(|p| p[3] == 255 && p[..3] == TEXT));
     }
 
     #[test]

@@ -2,56 +2,12 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use bevy::prelude::Resource;
-
-use crate::config::Project;
-
 /// A directory entry; `children` is `None` for anything that is not a directory.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Node {
     pub name: String,
     pub path: PathBuf,
     pub children: Option<Vec<Node>>,
-}
-
-/// The scanned state of one browsed directory.
-#[derive(Debug)]
-pub enum Listing {
-    NoProject,
-    Missing(PathBuf),
-    Failed(String),
-    Loaded(Vec<Node>),
-}
-
-impl Listing {
-    fn scan(dir: Option<PathBuf>) -> Self {
-        let Some(dir) = dir else {
-            return Self::NoProject;
-        };
-        if !dir.exists() {
-            return Self::Missing(dir);
-        }
-        match scan(&dir) {
-            Ok(nodes) => Self::Loaded(nodes),
-            Err(e) => Self::Failed(format!("{}: {e}", dir.display())),
-        }
-    }
-}
-
-/// Scanned input and output directories of the project.
-#[derive(Debug, Resource)]
-pub struct FileTrees {
-    pub input: Listing,
-    pub output: Listing,
-}
-
-impl FileTrees {
-    pub fn scan(project: &Project) -> Self {
-        Self {
-            input: Listing::scan(project.input_dir()),
-            output: Listing::scan(project.output_dir()),
-        }
-    }
 }
 
 /// Recursively lists `dir`: folders before files, each sorted case-insensitively,
@@ -116,13 +72,5 @@ mod tests {
         let leaf = &props.children.as_ref().unwrap()[0];
         assert_eq!(leaf.name, "crate.glb");
         assert!(leaf.children.is_none());
-    }
-
-    #[test]
-    fn listing_reports_missing_dir() {
-        let dir = tempfile::tempdir().unwrap();
-        let missing = dir.path().join("nope");
-        assert!(matches!(Listing::scan(Some(missing)), Listing::Missing(_)));
-        assert!(matches!(Listing::scan(None), Listing::NoProject));
     }
 }

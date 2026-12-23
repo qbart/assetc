@@ -1,57 +1,32 @@
-mod aanim;
-mod acmat;
-mod acollider;
-mod agraph;
-mod amesh;
-mod amod;
 mod assets;
-mod atex;
-mod atlas;
-mod atree;
-mod build;
 mod chart;
-mod chunks;
 mod color_picker;
-mod compiled;
-mod config;
 mod crop;
-mod enrich;
 mod fileops;
-mod font;
 mod genai;
 mod gizmo;
-mod gradient;
 mod graph_layout;
 mod groups;
-mod hash;
-mod hdr;
 mod icons;
-mod imagefile;
 mod inspect;
 mod licenses;
 mod logo;
-mod manifest;
-mod material;
-mod mipmap;
-mod model;
-mod msdf;
-mod noise;
-mod pack;
-mod palette;
-mod path;
-mod plan;
-mod presets;
 mod preview3d;
 mod preview_custom;
+mod project;
 mod relocate;
 mod settings;
-mod shader;
-mod texture;
-mod texture_paint;
+#[cfg(test)]
+mod testing;
 mod theme;
-mod tree;
 mod ui;
-mod vertex_colors;
+
+// The compiler; see docs/features/build-crate.md.
+use assetc_build::{
+    aanim, acmat, acollider, agraph, amesh, amod, atex, atlas, atree, build, chunks, compiled,
+    config, enrich, font, gradient, hash, hdr, imagefile, manifest, material, mipmap, model, noise,
+    pack, palette, path, plan, presets, shader, texture, texture_paint, tree, vertex_colors,
+};
 
 // Schemas, data files and attached structs; see docs/features/schema-crate.md.
 use assetc_schema::{adata, aschema, structs};
@@ -65,6 +40,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 
+use assetc_build::{Error, Project};
 use bevy::asset::io::AssetSourceBuilder;
 use bevy::prelude::*;
 use bevy_egui::{EguiGlobalSettings, EguiPlugin, PrimaryEguiContext};
@@ -136,17 +112,13 @@ fn init() -> Result<(), Box<dyn std::error::Error>> {
 /// The project with `target` applied, and its input and output directories.
 fn load_target(
     target: Option<&str>,
-) -> Result<(config::Project, PathBuf, PathBuf), Box<dyn std::error::Error>> {
-    let mut project = config::load(&env::current_dir()?)?;
-    let missing = || format!("no {} found (run assetc init)", config::FILE_NAME);
+) -> Result<(Project, PathBuf, PathBuf), Box<dyn std::error::Error>> {
+    let mut project = Project::open(env::current_dir()?)?;
     if let Some(name) = target {
-        if project.root.is_none() {
-            return Err(missing().into());
-        }
-        project.config = project.config.target(name)?;
+        project = project.with_target(name)?;
     }
     let (Some(input), Some(output)) = (project.input_dir(), project.output_dir()) else {
-        return Err(missing().into());
+        return Err(Error::NoProject.into());
     };
     Ok((project, input, output))
 }
@@ -326,7 +298,7 @@ fn open() -> Result<(), Box<dyn std::error::Error>> {
         ..default()
     })
     .add_plugins((ui::UiPlugin, preview3d::Preview3dPlugin))
-    .insert_resource(project)
+    .insert_resource(project::OpenProject(project))
     .add_systems(Startup, setup_camera)
     .run();
     Ok(())

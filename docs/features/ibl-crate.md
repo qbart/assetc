@@ -27,7 +27,7 @@ irradiance and spherical harmonics, the same floats.
   (`rust-version`).
 - `ibl/README.md` is both its crates.io page and the front page of its API
   docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and makes every
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and makes every
   skybox, specular and irradiance map (and the 3D view's preview faces)
   with it: what the crate holds is not also kept in the compiler.
 - The [SDK](sdk.md) does not depend on it; it reads the built

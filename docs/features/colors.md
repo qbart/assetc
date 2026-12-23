@@ -22,7 +22,7 @@ byte.
   (`rust-version`).
 - `colors/README.md` is both its crates.io page and the front page of its
   API docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and uses it for all of
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and uses it for all of
   the below: what the crate holds is not also kept in the compiler. The
   compiler keeps reading and writing assetc's files (`.agradient`,
   `.apalette`, `.anoise`, `.amod`), the UI, and the noise patterns of

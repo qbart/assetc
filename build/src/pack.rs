@@ -338,19 +338,34 @@ pub fn read(file: &Path) -> Result<Contents, String> {
     })
 }
 
+/// `bytes` as people read it: `12.3 KiB`.
+pub fn format_size(bytes: u64) -> String {
+    const UNITS: [&str; 3] = ["KiB", "MiB", "GiB"];
+    if bytes < 1024 {
+        return format!("{bytes} B");
+    }
+    let mut value = bytes as f64 / 1024.0;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    format!("{value:.1} {}", UNITS[unit])
+}
+
 /// `Packed <n> files (<size>) into <path>`.
 pub fn summary(contents: &Contents, file: &str) -> String {
     let n = contents.entries.len();
     format!(
         "Packed {n} {} ({}) into {file}",
         if n == 1 { "file" } else { "files" },
-        crate::inspect::format_size(contents.bytes)
+        format_size(contents.bytes)
     )
 }
 
 /// The layout line and a line per kind, as `assetc pack` prints them.
 pub fn stats(contents: &Contents) -> Vec<String> {
-    let size = crate::inspect::format_size;
+    let size = format_size;
     let mut lines = vec![format!(
         "  layout     {} header + {} contents + {} data ({} alignment)",
         size(HEADER_SIZE),
@@ -368,6 +383,15 @@ pub fn stats(contents: &Contents) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizes_are_human_readable() {
+        assert_eq!(format_size(512), "512 B");
+        assert_eq!(format_size(1024), "1.0 KiB");
+        assert_eq!(format_size(12_595), "12.3 KiB");
+        assert_eq!(format_size(5 * 1024 * 1024), "5.0 MiB");
+        assert_eq!(format_size(3 << 40), "3072.0 GiB");
+    }
 
     fn settings(pack: config::Pack) -> Settings {
         Settings::new(&pack).unwrap()
@@ -521,7 +545,7 @@ mod sdk_conformance {
 
     #[test]
     fn sdk_reads_every_sample() {
-        let samples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("samples");
+        let samples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples");
         let dir = tempfile::tempdir().unwrap();
         let output = dir.path().join("build");
         let config = crate::config::Config::default();

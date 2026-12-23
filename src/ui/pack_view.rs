@@ -5,8 +5,7 @@ use bevy_egui::egui::{
     Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 
-use crate::inspect::format_size;
-use crate::pack::{Contents, HEADER_SIZE, KIND_MANIFEST, kind_title};
+use crate::pack::{Contents, HEADER_SIZE, KIND_MANIFEST, format_size, kind_title};
 use crate::theme::{BG_CENTER, BG_HEADER, TEXT, TEXT_WEAK};
 
 /// What the canvas shows of a pack.

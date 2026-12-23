@@ -27,7 +27,7 @@ was hit, frost creeping from a contact point.
   (`rust-version`).
 - `mesh/README.md` is both its crates.io page and the front page of its API
   docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and fills every
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and fills every
   distance map with it: what the crate holds is not also kept in the
   compiler.
 - The [SDK](sdk.md) does not depend on it.

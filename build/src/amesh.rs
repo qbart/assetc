@@ -290,7 +290,7 @@ pub struct Extras {
 
 /// The `STRINGS` chunk being built: text back to back.
 #[derive(Default)]
-pub(crate) struct Strings(pub Vec<u8>);
+pub struct Strings(pub Vec<u8>);
 
 impl Strings {
     /// Adds `text`; returns its offset and length.
@@ -302,7 +302,7 @@ impl Strings {
 }
 
 /// Writes `properties` as [`Property`](docs/spec/amesh.bin.md#property-32-bytes) records.
-pub(crate) fn put_properties(
+pub fn put_properties(
     out: &mut Bytes,
     strings: &mut Strings,
     properties: &crate::enrich::Properties,
@@ -1080,24 +1080,24 @@ pub fn posed(
     skeleton: &[SkeletonJoint],
     locals: &[crate::aanim::Local],
 ) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
-    use bevy::math::{Mat4, Quat, Vec3};
+    use matma::{float3, float4x4, quat};
     // Each joint's model-space transform, through its parents.
-    let mut globals: Vec<Option<Mat4>> = vec![None; skeleton.len()];
+    let mut globals: Vec<Option<float4x4>> = vec![None; skeleton.len()];
     fn global(
         j: usize,
         skeleton: &[SkeletonJoint],
         locals: &[crate::aanim::Local],
-        globals: &mut [Option<Mat4>],
+        globals: &mut [Option<float4x4>],
         depth: usize,
-    ) -> Mat4 {
+    ) -> float4x4 {
         if let Some(m) = globals[j] {
             return m;
         }
         let (t, r, s) = locals.get(j).copied().unwrap_or(skeleton[j].rest);
-        let local = Mat4::from_scale_rotation_translation(
-            Vec3::from(s),
-            Quat::from_array(r).normalize(),
-            Vec3::from(t),
+        let local = float4x4::from_trs(
+            float3::from(t),
+            quat::from_array(r).normalize(),
+            float3::from(s),
         );
         let parent = skeleton[j].parent;
         let m = if parent >= 0 && (parent as usize) < skeleton.len() && depth < skeleton.len() {
@@ -1108,10 +1108,10 @@ pub fn posed(
         globals[j] = Some(m);
         m
     }
-    let skins: Vec<Mat4> = (0..skeleton.len())
+    let skins: Vec<float4x4> = (0..skeleton.len())
         .map(|j| {
             global(j, skeleton, locals, &mut globals, 0)
-                * Mat4::from_cols_array(&skeleton[j].inverse_bind)
+                * float4x4::from_cols_array(skeleton[j].inverse_bind)
         })
         .collect();
     let mut positions = Vec::with_capacity(level.positions.len());
@@ -1122,15 +1122,16 @@ pub fn posed(
             normals.push(*n);
             continue;
         };
-        let mut m = Mat4::ZERO;
+        let mut m = float4x4::from_cols_array([0.0; 16]);
         for (j, w) in joints.iter().zip(weights) {
             if let Some(skin) = skins.get(*j as usize) {
                 m += *skin * *w;
             }
         }
-        positions.push(m.transform_point3(Vec3::from(*p)).to_array());
+        positions.push((m * float3::from(*p).extend(1.0)).xyz().to_array());
         normals.push(
-            m.transform_vector3(Vec3::from(*n))
+            (m * float3::from(*n).extend(0.0))
+                .xyz()
                 .normalize_or_zero()
                 .to_array(),
         );
@@ -1157,16 +1158,17 @@ pub struct Preview {
     /// Each color set's name and `source`, in file order; see
     /// docs/features/vertex-colors.md#compiled-meshes.
     pub color_sets: Vec<(String, u32)>,
-    /// Each locator's name and transform in mesh space, joints at their bind pose; see
+    /// Each locator's name and transform in mesh space (column-major), joints at their bind
+    /// pose; see
     /// docs/features/locators.md#compiled-mesh-preview.
-    pub locators: Vec<(String, bevy::math::Affine3A)>,
+    pub locators: Vec<(String, [f32; 16])>,
     /// The skeleton (`SKELETON`); empty for a mesh without one.
     pub skeleton: Vec<SkeletonJoint>,
 }
 
 /// The locators of a compiled mesh, placed in mesh space.
-fn preview_locators(reader: &chunks::Reader<'_>) -> Vec<(String, bevy::math::Affine3A)> {
-    use bevy::math::{Affine3A, Mat4, Quat, Vec3};
+fn preview_locators(reader: &chunks::Reader<'_>) -> Vec<(String, [f32; 16])> {
+    use matma::{float3, float4x4, quat};
     let (Some(records), names) = (reader.chunk("LOCATORS"), reader.chunk("LOCNAMES")) else {
         return Vec::new();
     };
@@ -1192,19 +1194,19 @@ fn preview_locators(reader: &chunks::Reader<'_>) -> Vec<(String, bevy::math::Aff
             let t = floats(r, 20, 3)?;
             let q = floats(r, 32, 4)?;
             let s = floats(r, 48, 3)?;
-            let local = Affine3A::from_scale_rotation_translation(
-                Vec3::from_slice(&s),
-                Quat::from_slice(&q).normalize(),
-                Vec3::from_slice(&t),
+            let local = float4x4::from_trs(
+                float3::new(t[0], t[1], t[2]),
+                quat::new(q[0], q[1], q[2], q[3]).normalize(),
+                float3::new(s[0], s[1], s[2]),
             );
             let joint = chunks::u32_at(r, 0, 64, 16)? as i32;
             let parent = usize::try_from(joint)
                 .ok()
                 .and_then(|j| floats(skeleton.get(j * 112..j * 112 + 64)?, 0, 16))
-                .map_or(Affine3A::IDENTITY, |m| {
-                    Affine3A::from_mat4(Mat4::from_cols_slice(&m).inverse())
-                });
-            Some((name, parent * local))
+                .and_then(|m| <[f32; 16]>::try_from(m).ok())
+                .map(|m| float4x4::from_cols_array(m).inverse());
+            let transform = parent.map_or(local, |parent| parent * local);
+            Some((name, transform.to_cols_array()))
         })
         .collect()
 }
@@ -2735,6 +2737,6 @@ meshlet_max_triangles = 64
         let locators = preview(&bytes).unwrap().locators;
         assert_eq!(locators.len(), 1);
         assert_eq!(locators[0].0, "hand");
-        assert_eq!(locators[0].1.translation.to_array(), [1.0, 2.0, 3.0]);
+        assert_eq!(locators[0].1[12..15], [1.0, 2.0, 3.0]);
     }
 }

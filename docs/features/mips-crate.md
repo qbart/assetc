@@ -26,7 +26,7 @@ the same [alpha coverage](textures.md#alpha-coverage), the same
   (`rust-version`).
 - `mips/README.md` is both its crates.io page and the front page of its
   API docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and makes every mip
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and makes every mip
   chain of an image, a noise or an `.amipmap`'s generated levels with it,
   in the build, the Mipmaps tab and the Inspector: what the crate holds is
   not also kept in the compiler.

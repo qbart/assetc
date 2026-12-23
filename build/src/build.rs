@@ -1797,7 +1797,7 @@ mod tests {
         fs::create_dir_all(&input).unwrap();
         let fox = input.join("Fox.glb");
         fs::copy(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/samples/Fox.glb"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/Fox.glb"),
             &fox,
         )
         .unwrap();
@@ -1948,7 +1948,7 @@ mod tests {
         let (input, output) = (dir.path().join("assets"), dir.path().join("build"));
         fs::create_dir_all(input.join("ui")).unwrap();
         fs::copy(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/samples/monogram.ttf"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/monogram.ttf"),
             input.join("ui/monogram.ttf"),
         )
         .unwrap();
@@ -1983,7 +1983,7 @@ mod tests {
         let (input, output) = (dir.path().join("assets"), dir.path().join("build"));
         fs::create_dir_all(input.join("ui")).unwrap();
         fs::copy(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/samples/monogram.ttf"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/monogram.ttf"),
             input.join("ui/monogram.ttf"),
         )
         .unwrap();
@@ -2724,7 +2724,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (input, output) = (dir.path().join("assets"), dir.path().join("build"));
         fs::create_dir_all(input.join("chars")).unwrap();
-        let fox = concat!(env!("CARGO_MANIFEST_DIR"), "/samples/Fox.glb");
+        let fox = concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/Fox.glb");
         for name in ["hero", "villain"] {
             fs::copy(fox, input.join(format!("chars/{name}.glb"))).unwrap();
         }
@@ -2776,7 +2776,7 @@ mod tests {
         let (input, output) = (dir.path().join("assets"), dir.path().join("build"));
         fs::create_dir_all(input.join("models")).unwrap();
         fs::copy(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/samples/Fox.glb"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/Fox.glb"),
             input.join("models/Fox.glb"),
         )
         .unwrap();

@@ -39,6 +39,7 @@ pub struct Palette {
 
 impl Palette {
     /// The file New Color ▸ Palette creates.
+    #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         Self {
             width: 128,

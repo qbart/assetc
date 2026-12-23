@@ -154,6 +154,7 @@ pub struct Gradients {
 
 impl Gradients {
     /// The file New Color ▸ Gradient creates.
+    #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         Self {
             width: 256,

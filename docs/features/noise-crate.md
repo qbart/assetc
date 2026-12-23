@@ -26,7 +26,7 @@ generators, the same parameters and defaults, the same pixels.
   (`rust-version`).
 - `noise/README.md` is both its crates.io page and the front page of its
   API docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and generates every
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and generates every
   `.anoise` texture with it, in the build, the canvas preview and the
   Inspector: what the crate holds is not also kept in the compiler. The
   compiler keeps the `.anoise` parser and writer, the modifier tables'

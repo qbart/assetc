@@ -334,6 +334,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "assetc-build"
+version = "0.11.1"
+dependencies = [
+ "ab_glyph",
+ "assetc",
+ "assetc-atlas",
+ "assetc-collider",
+ "assetc-colors",
+ "assetc-ibl",
+ "assetc-id",
+ "assetc-mesh",
+ "assetc-mips",
+ "assetc-noise",
+ "assetc-schema",
+ "base64 0.23.1",
+ "globset",
+ "gltf",
+ "imgio",
+ "matma",
+ "meshopt-pure",
+ "naga",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "toml_edit",
+ "ttf-parser",
+]
+
+[[package]]
 name = "assetc-collider"
 version = "0.11.1"
 dependencies = [
@@ -351,16 +381,11 @@ dependencies = [
 name = "assetc-core"
 version = "0.11.1"
 dependencies = [
- "ab_glyph",
- "assetc",
  "assetc-atlas",
+ "assetc-build",
  "assetc-collider",
  "assetc-colors",
- "assetc-ibl",
- "assetc-id",
  "assetc-mesh",
- "assetc-mips",
- "assetc-noise",
  "assetc-schema",
  "base64 0.23.1",
  "bevy",
@@ -368,11 +393,7 @@ dependencies = [
  "blake3",
  "clap",
  "egui_extras",
- "globset",
- "gltf",
  "imgio",
- "matma",
- "meshopt-pure",
  "naga",
  "rustls-graviola",
  "serde",
@@ -380,7 +401,6 @@ dependencies = [
  "tempfile",
  "toml",
  "toml_edit",
- "ttf-parser",
  "ureq",
 ]
 

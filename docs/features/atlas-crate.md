@@ -32,7 +32,7 @@ padding and extrusion, the same frame rectangles to the pixel.
   (`rust-version`).
 - `atlas/README.md` is both its crates.io page and the front page of its
   API docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and packs every atlas
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and packs every atlas
   with it: what the crate holds is not also kept in the compiler. The
   compiler keeps the atlas folder (finding and decoding its frames),
   `atlas.toml` (with its [structs](structs.md)), the `.aatlas.bin` writer,

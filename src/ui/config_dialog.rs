@@ -1204,11 +1204,11 @@ fn editor(ui: &mut Ui, f: &Field, item: Option<&Item>, color: Color32) -> Option
             let before = n;
             egui::ComboBox::from_id_salt(id)
                 .width(120.0)
-                .selected_text(inspect::format_size(n as u64))
+                .selected_text(crate::pack::format_size(n as u64))
                 .show_ui(ui, |ui| {
                     for shift in 4..=16 {
                         let v = 1i64 << shift;
-                        ui.selectable_value(&mut n, v, inspect::format_size(v as u64));
+                        ui.selectable_value(&mut n, v, crate::pack::format_size(v as u64));
                     }
                 });
             (n != before).then(|| toml_edit::value(n))

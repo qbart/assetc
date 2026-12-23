@@ -27,7 +27,7 @@ builds: the same voxels, cuts, hulls and merges, the same points.
   newer (`rust-version`).
 - `collider/README.md` is both its crates.io page and the front page of its
   API docs; its example is compiled as a doctest.
-- The compiler (`assetc-core`) depends on it by path and makes every
+- The compiler ([`assetc-build`](build-crate.md)) depends on it by path and makes every
   collider (in the build and the [preview](colliders.md#3d-view)) and every
   [convex hull shape](shapes.md#shape) with it: what the crate holds is not
   also kept in the compiler. The Collider tab takes its ranges from the

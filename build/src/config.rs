@@ -3,10 +3,10 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use bevy::prelude::Resource;
 use serde::Deserialize;
 
-use crate::amesh::{MeshOptions, MeshPatch};
+pub use crate::amesh::{MeshOptions, MeshPatch};
+pub use crate::atex::{Format, Quality};
 
 // See docs/spec/assetc.toml.md.
 pub const FILE_NAME: &str = "assetc.toml";
@@ -126,9 +126,9 @@ pub struct Textures {
     /// docs/features/textures.md#16-bit-textures.
     pub r16: Vec<String>,
     /// The GPU format every texture is written in; see docs/features/textures.md#format.
-    pub format: crate::atex::Format,
+    pub format: Format,
     /// How hard the block encoders try; see docs/features/textures.md#quality.
-    pub quality: crate::atex::Quality,
+    pub quality: Quality,
 }
 
 /// How HDR environment maps are turned into lighting maps, see
@@ -298,7 +298,7 @@ impl Config {
 }
 
 /// The loaded project: its root (the directory holding `assetc.toml`) and config.
-#[derive(Debug, Clone, Default, Resource)]
+#[derive(Debug, Clone, Default)]
 pub struct Project {
     pub root: Option<PathBuf>,
     pub config: Config,

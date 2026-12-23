@@ -3325,7 +3325,7 @@ fn paint_dabs(
         (center - ray.origin).dot(ray.forward).max(1e-4)
     };
     let radius = ray.radius * depth;
-    let centers = canvas.dab_centers(center, radius);
+    let centers = canvas.dab_centers(center.to_array().into(), radius);
     let strength = if ray.target.builds_up() {
         ray.strength * FLOW * dt.min(LONGEST_FRAME) / centers.len() as f32
     } else {
@@ -3351,7 +3351,7 @@ fn paint_dabs(
                     continue;
                 }
                 let uv = t.map(|i| uvs.get(i).copied().unwrap_or_default());
-                canvas.paint_triangle([a, b, c], uv, &brush);
+                canvas.paint_triangle([a, b, c].map(|p| p.to_array().into()), uv, &brush);
             }
         }
     }
