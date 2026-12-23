@@ -37,10 +37,10 @@ assetc = "0.11"
 assetc = { path = "../assetc/sdk" }
 ```
 
-The compiler (CLI and GUI) is the unpublished package `assetc-core` at the
-repository root; its binary is still `assetc`. It reads the formats with its
-own code and uses the SDK only in tests, to check that what it writes reads
-back.
+The program (CLI and GUI) is the unpublished package `assetc-core` at the
+repository root; its binary is still `assetc`. Its compiler, the
+[`assetc-build`](build-crate.md) crate, reads the formats with its own code and
+uses the SDK only in tests, to check that what it writes reads back.
 
 ### Publishing
 

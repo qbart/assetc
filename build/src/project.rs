@@ -107,11 +107,13 @@ mod tests {
     fn project(dir: &Path, config: &str) -> Project {
         fs::write(dir.join(config::FILE_NAME), config).unwrap();
         fs::create_dir_all(dir.join("assets")).unwrap();
-        fs::write(
-            dir.join("assets/items.aschema"),
-            r#"{ "$dialect": "a/1", "types": {} }"#,
-        )
-        .unwrap();
+        let schema = dir.join("assets/items.aschema");
+        fs::write(&schema, r#"{ "$dialect": "a/1", "types": {} }"#).unwrap();
+        // The saved cache does not trust files as new as the build.
+        let hour = std::time::Duration::from_secs(3600);
+        let file = fs::File::options().write(true).open(schema).unwrap();
+        file.set_modified(std::time::SystemTime::now() - hour)
+            .unwrap();
         Project::open(dir).unwrap()
     }
 

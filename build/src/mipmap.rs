@@ -391,7 +391,7 @@ pub fn build(
     Ok((levels, from_file.iter().filter(|f| **f).count()))
 }
 
-/// Like [`build`], with whether each level comes from a file.
+/// Like `build`, with whether each level comes from a file.
 pub fn build_marked(
     base: Image,
     color: ColorSpace,
