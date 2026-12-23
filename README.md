@@ -283,6 +283,17 @@ assetc-schema = "0.11"
 
 See [docs/features/schema-crate.md](docs/features/schema-crate.md) and [schema/README.md](schema/README.md).
 
+## Building from code: the `assetc-build` crate
+
+[`build/`](build/) is assetc's compiler as a crate of its own: it builds a project's input into its output and packs it, as `assetc build` and `assetc pack` do, from a game's `build.rs`, CI or a tool, without the program. Only changed assets are compiled, and the files are the same byte for byte. No Bevy, no window, nothing built from C.
+
+```toml
+[build-dependencies]
+assetc-build = "0.12"
+```
+
+See [docs/features/build-crate.md](docs/features/build-crate.md) and [build/README.md](build/README.md).
+
 ## Sample assets
 
 [`samples/`](samples/) is a project with an input of every kind, used by the tests, the screenshots and the demo. Most of it was made for assetc; the third-party assets (the Khronos Fox model, the monogram font, …) and their licenses are listed in [NOTICE.md](NOTICE.md).

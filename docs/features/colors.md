@@ -60,15 +60,15 @@ as the files and the Inspector use them.
 `assetc-colors`, then [`assetc-schema`](schema-crate.md) (which depends on
 both), [`assetc-atlas`](atlas-crate.md), [`assetc-noise`](noise-crate.md) and
 [`assetc-mips`](mips-crate.md) (which depend on `assetc-colors`), [`assetc-mesh`](mesh-crate.md), [`assetc-collider`](collider-crate.md),
-[`assetc-ibl`](ibl-crate.md), then the SDK `assetc` (which depends on
-`assetc-id`); each also has a target of its own. A `-check` target does
+[`assetc-ibl`](ibl-crate.md), [`assetc-build`](build-crate.md) (which depends on
+all of these), then the SDK `assetc` (which depends on `assetc-id`); each also has a target of its own. A `-check` target does
 everything but the upload (`cargo publish --dry-run`); the checks of crates
-that depend on `assetc-id` or `assetc-colors` need the version they name
+that depend on other assetc crates need the version they name
 already on crates.io, as packaging resolves it from there:
 
 | Target | Runs |
 |--------|------|
-| `make publish` | `publish-id`, `publish-colors`, `publish-schema`, `publish-atlas`, `publish-noise`, `publish-mips`, `publish-mesh`, `publish-collider`, `publish-ibl`, then `publish-sdk` |
+| `make publish` | `publish-id`, `publish-colors`, `publish-schema`, `publish-atlas`, `publish-noise`, `publish-mips`, `publish-mesh`, `publish-collider`, `publish-ibl`, `publish-build`, then `publish-sdk` |
 | `make publish-id` | `cargo publish -p assetc-id` |
 | `make publish-colors` | `cargo publish -p assetc-colors` |
 | `make publish-schema` | `cargo publish -p assetc-schema` |
@@ -78,8 +78,9 @@ already on crates.io, as packaging resolves it from there:
 | `make publish-mesh` | `cargo publish -p assetc-mesh` |
 | `make publish-collider` | `cargo publish -p assetc-collider` |
 | `make publish-ibl` | `cargo publish -p assetc-ibl` |
+| `make publish-build` | `cargo publish -p assetc-build` |
 | `make publish-sdk` | `cargo publish -p assetc` |
-| `make publish-check` | `publish-check-id`, `publish-check-colors`, `publish-check-schema`, `publish-check-atlas`, `publish-check-noise`, `publish-check-mips`, `publish-check-mesh`, `publish-check-collider`, `publish-check-ibl`, then `publish-check-sdk` |
+| `make publish-check` | `publish-check-id`, `publish-check-colors`, `publish-check-schema`, `publish-check-atlas`, `publish-check-noise`, `publish-check-mips`, `publish-check-mesh`, `publish-check-collider`, `publish-check-ibl`, `publish-check-build`, then `publish-check-sdk` |
 | `make publish-check-id` | `cargo publish -p assetc-id --dry-run` |
 | `make publish-check-colors` | `cargo publish -p assetc-colors --dry-run` |
 | `make publish-check-schema` | `cargo publish -p assetc-schema --dry-run` |
@@ -89,6 +90,7 @@ already on crates.io, as packaging resolves it from there:
 | `make publish-check-mesh` | `cargo publish -p assetc-mesh --dry-run` |
 | `make publish-check-collider` | `cargo publish -p assetc-collider --dry-run` |
 | `make publish-check-ibl` | `cargo publish -p assetc-ibl --dry-run` |
+| `make publish-check-build` | `cargo publish -p assetc-build --dry-run` |
 | `make publish-check-sdk` | `cargo publish -p assetc --dry-run` |
 
 Publishing needs a crates.io token (`cargo login`) and versions not

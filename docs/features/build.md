@@ -3,7 +3,8 @@
 Compiles the project's `input` directory into its `output` directory (both
 from [`assetc.toml`](../spec/assetc.toml.md)): textures and
 [materials](materials.md), with asset IDs, output layout, and the manifest
-shared by every asset type.
+shared by every asset type. The build is the
+[`assetc-build`](build-crate.md) crate, usable without the `assetc` program.
 
 ## Asset IDs
 

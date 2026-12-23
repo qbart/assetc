@@ -5,6 +5,7 @@ file instead of thousands: a table of contents, then every output file's bytes
 (format: [`docs/spec/pak.md`](../spec/pak.md)). The idea follows `assetc
 --pack` of [assetc-cpp](https://github.com/qbart/assetc-cpp); its options come
 from the [`[pack]`](../spec/assetc.toml.md#pack) table of `assetc.toml`.
+Packing is part of the [`assetc-build`](build-crate.md) crate.
 
 ## What is packed
 
