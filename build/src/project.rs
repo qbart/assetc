@@ -31,7 +31,7 @@ impl fmt::Display for Error {
             Self::Target(e) | Self::Pack(e) => write!(f, "{e}"),
             Self::Build(e) => write!(f, "{e}"),
             Self::Failed(outcome) => {
-                write!(f, "{}", outcome.summary())?;
+                write!(f, "Build failed:")?;
                 for failure in &outcome.failures {
                     write!(f, "\n{failure}")?;
                 }
