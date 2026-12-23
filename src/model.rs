@@ -5,10 +5,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use base64::Engine;
-use bevy::asset::RenderAssetUsages;
-use bevy::gltf::gltf::{self, Document, Gltf, Node, Primitive, mesh::Mode};
-use bevy::math::{Mat3, Mat4, Vec3};
-use bevy::mesh::{Indices, Mesh, PrimitiveTopology, VertexAttributeValues};
+use gltf::{Document, Gltf, Node, Primitive, mesh::Mode};
+use matma::{float3, float3x3, float4x4, quat};
 
 use crate::aanim;
 use crate::amesh::{self, Joint, Vertex};
@@ -16,6 +14,54 @@ use crate::hash::fnv1a64;
 use crate::material::{AlphaMode, HeightMode, Material, TextureIds};
 use crate::texture::ColorSpace;
 use crate::vertex_colors;
+
+/// A node's transform in its parent's space.
+fn local(node: &Node<'_>) -> float4x4 {
+    matrix(node.transform().matrix())
+}
+
+/// A glTF matrix: columns of four.
+fn matrix(cols: [[f32; 4]; 4]) -> float4x4 {
+    float4x4::from_cols(cols.map(Into::into))
+}
+
+fn transform_point(m: &float4x4, p: [f32; 3]) -> [f32; 3] {
+    (*m * float3::from(p).extend(1.0)).xyz().to_array()
+}
+
+/// `v` at length 1, or zero when it has no direction: zero, or not finite as normals under a
+/// transform that flattens an axis are.
+fn unit(v: float3) -> [f32; 3] {
+    let scale = 1.0 / v.length();
+    if scale.is_finite() && scale > 0.0 {
+        (v * scale).to_array()
+    } else {
+        [0.0; 3]
+    }
+}
+
+/// `q` at length 1; `None` for zero.
+fn unit_rotation(q: [f32; 4]) -> Option<[f32; 4]> {
+    let q = quat::from_array(q);
+    (q.length2() != 0.0).then(|| q.normalize().to_array())
+}
+
+/// Translation, rotation and scale of `m`, a mirrored one with a negative X scale. Not
+/// matma's `decompose`, which has no answer for scales of about 0.01 and smaller.
+fn decompose(m: &float4x4) -> aanim::Local {
+    let basis = m.upper_left();
+    let [x, y, z] = [0, 1, 2].map(|c| basis.col(c));
+    let mut scale = float3::new(x.length(), y.length(), z.length());
+    if basis.determinant() < 0.0 {
+        scale.x = -scale.x;
+    }
+    let rotation = float3x3::from_cols([x / scale.x, y / scale.y, z / scale.z]);
+    (
+        m.col(3).xyz().to_array(),
+        quat::from_mat3(rotation).normalize().to_array(),
+        scale.to_array(),
+    )
+}
 
 /// Whether `file` is a model assetc reads (`*.gltf`, `*.glb`, any case).
 pub fn is_model(file: &Path) -> bool {
@@ -163,26 +209,26 @@ pub fn file_locators(data: &[u8]) -> Result<Vec<crate::amod::Locator>, String> {
     fn visit(
         node: Node<'_>,
         joint: Option<&str>,
-        to_parent: Mat4,
+        to_parent: float4x4,
         joints: &[(usize, &str)],
         out: &mut Vec<crate::amod::Locator>,
     ) {
-        let transform = to_parent * Mat4::from_cols_array_2d(&node.transform().matrix());
+        let transform = to_parent * local(&node);
         if let Some(name) = node_locator_name(&node)
             && out.iter().all(|l| l.name != name)
         {
-            let (scale, rotation, translation) = transform.to_scale_rotation_translation();
+            let (translation, rotation, scale) = decompose(&transform);
             out.push(crate::amod::Locator {
                 joint: joint.map(str::to_owned),
-                translation: translation.to_array(),
-                rotation: rotation.normalize().to_array(),
-                scale: scale.to_array(),
+                translation,
+                rotation,
+                scale,
                 ..crate::amod::Locator::new(name)
             });
         }
         // Below a named joint, children hang on it.
         let (joint, to_parent) = match joints.iter().find(|(i, _)| *i == node.index()) {
-            Some((_, name)) => (Some(*name), Mat4::IDENTITY),
+            Some((_, name)) => (Some(*name), float4x4::identity()),
             None => (joint, transform),
         };
         for child in node.children() {
@@ -195,7 +241,7 @@ pub fn file_locators(data: &[u8]) -> Result<Vec<crate::amod::Locator>, String> {
         .or_else(|| document.scenes().next())
     {
         for node in scene.nodes() {
-            visit(node, None, Mat4::IDENTITY, &joints, &mut out);
+            visit(node, None, float4x4::identity(), &joints, &mut out);
         }
     }
     Ok(out)
@@ -310,11 +356,9 @@ fn resolve_shapes(
             let (translation, rotation) = if s.shape == ShapeType::Hull {
                 ([0.0; 3], [0.0, 0.0, 0.0, 1.0])
             } else {
-                let rotation = bevy::math::Quat::from_array(s.rotation);
-                if rotation.length_squared() == 0.0 {
-                    return Err(fail("zero rotation".into()));
-                }
-                (s.translation, rotation.normalize().to_array())
+                let rotation =
+                    unit_rotation(s.rotation).ok_or_else(|| fail("zero rotation".into()))?;
+                (s.translation, rotation)
             };
             Ok(amesh::CompiledShape {
                 name: s.name.clone(),
@@ -342,16 +386,13 @@ fn resolve_locators(
         .map(|l| {
             let fail = |problem: String| format!("locator {:?}: {problem}", l.name);
             let joint = joint_index(l.joint.as_deref(), joints).map_err(fail)?;
-            let rotation = bevy::math::Quat::from_array(l.rotation);
-            if rotation.length_squared() == 0.0 {
-                return Err(fail("zero rotation".into()));
-            }
+            let rotation = unit_rotation(l.rotation).ok_or_else(|| fail("zero rotation".into()))?;
             Ok(amesh::Locator {
                 name: l.name.clone(),
                 tags: l.tags.clone(),
                 joint,
                 translation: l.translation,
-                rotation: rotation.normalize().to_array(),
+                rotation,
                 scale: l.scale,
             })
         })
@@ -382,15 +423,15 @@ fn leaves(names: &[Option<&str>], prefix: &str) -> Vec<String> {
 /// A mesh node of the scene with its world transform.
 struct Instance<'a> {
     node: Node<'a>,
-    world: Mat4,
+    world: float4x4,
     /// Bound to the file's first skin: left in mesh space.
     skinned: bool,
 }
 
 /// Mesh nodes of the default (or first) scene, depth-first, children in file order.
 fn instances(document: &Document) -> Vec<Instance<'_>> {
-    fn visit<'a>(node: Node<'a>, parent: Mat4, out: &mut Vec<Instance<'a>>) {
-        let world = parent * Mat4::from_cols_array_2d(&node.transform().matrix());
+    fn visit<'a>(node: Node<'a>, parent: float4x4, out: &mut Vec<Instance<'a>>) {
+        let world = parent * local(&node);
         if node.mesh().is_some() {
             out.push(Instance {
                 skinned: node.skin().is_some_and(|s| s.index() == 0),
@@ -408,7 +449,7 @@ fn instances(document: &Document) -> Vec<Instance<'_>> {
         .or_else(|| document.scenes().next())
     {
         for node in scene.nodes() {
-            visit(node, Mat4::IDENTITY, &mut out);
+            visit(node, float4x4::identity(), &mut out);
         }
     }
     out
@@ -670,14 +711,17 @@ fn read_parts(
     Ok((parts, tangents))
 }
 
+/// A glTF primitive (mesh, primitive) and a color per triangle corner.
+pub type Corners = ((u32, u32), Vec<[u8; 4]>);
+
 /// What hulls and the Inspector need of a model's geometry; see docs/features/shapes.md.
 #[derive(Debug, Clone, Default)]
 pub struct ModelGeometry {
     /// Every vertex in model space (mesh space for skinned ones) and the skin joint (index)
     /// with its largest weight, for vertices of skinned nodes.
-    pub points: Vec<(Vec3, Option<usize>)>,
+    pub points: Vec<([f32; 3], Option<usize>)>,
     /// The first skin's joints: name and inverse bind matrix.
-    pub joints: Vec<(Option<String>, Mat4)>,
+    joints: Vec<(Option<String>, float4x4)>,
     /// Names of the materials triangles use, in file order.
     pub materials: Vec<String>,
     /// Each triangle primitive: glTF mesh, primitive, material name and triangle count.
@@ -687,7 +731,7 @@ pub struct ModelGeometry {
     /// Largest side of the points' bounding box.
     pub extent: f32,
     /// The points' bounding box (zero without points).
-    pub bounds: [Vec3; 2],
+    pub bounds: [[f32; 3]; 2],
     /// Each triangle primitive, as its first instance is compiled.
     pub parts: Vec<GeometryPart>,
     /// `n` of every `COLOR_n` set any primitive has, ascending.
@@ -703,7 +747,7 @@ pub struct GeometryPart {
     /// glTF mesh and primitive.
     pub id: (u32, u32),
     /// Model space (mesh space for skinned ones).
-    pub positions: Vec<Vec3>,
+    pub positions: Vec<[f32; 3]>,
     /// Triangle list, in the glTF's triangle order.
     pub indices: Vec<u32>,
     /// Its `COLOR_n` sets: `n` and one linear color per vertex.
@@ -724,9 +768,7 @@ impl ModelGeometry {
                 skin.joints()
                     .enumerate()
                     .map(|(i, j)| {
-                        let bind = binds
-                            .get(i)
-                            .map_or(Mat4::IDENTITY, Mat4::from_cols_array_2d);
+                        let bind = binds.get(i).copied().map_or(float4x4::identity(), matrix);
                         (j.name().filter(|n| !n.is_empty()).map(str::to_owned), bind)
                     })
                     .collect()
@@ -741,12 +783,16 @@ impl ModelGeometry {
                         .unwrap_or(0);
                     v.joints[k] as usize
                 });
-                points.push((Vec3::from(v.position), dominant));
+                points.push((v.position, dominant));
             }
         }
-        let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        let (mut min, mut max) = (
+            float3::splat(f32::INFINITY),
+            float3::splat(f32::NEG_INFINITY),
+        );
         for (p, _) in &points {
-            (min, max) = (min.min(*p), max.max(*p));
+            let p = float3::from(*p);
+            (min, max) = (min.min(p), max.max(p));
         }
         let names: Vec<_> = document.materials().map(|m| m.name()).collect();
         let names = leaves(&names, "material");
@@ -778,12 +824,7 @@ impl ModelGeometry {
             }
             geometry_parts.push(GeometryPart {
                 id: (part.mesh, part.index),
-                positions: part
-                    .primitive
-                    .vertices
-                    .iter()
-                    .map(|v| Vec3::from(v.position))
-                    .collect(),
+                positions: part.primitive.vertices.iter().map(|v| v.position).collect(),
                 indices: part.primitive.indices.clone(),
                 colors: part.colors.clone(),
             });
@@ -801,19 +842,23 @@ impl ModelGeometry {
                 .and_then(|m| m.primitives().nth(p.index as usize))
                 .is_some_and(|p| p.get(&gltf::Semantic::TexCoords(0)).is_some())
         });
-        let bounded = min.cmple(max).all();
+        let bounded = min.cmp_le(max).all();
         Self {
             parts: geometry_parts,
             color_sets,
             uvs,
-            bounds: if bounded { [min, max] } else { [Vec3::ZERO; 2] },
+            bounds: if bounded {
+                [min.to_array(), max.to_array()]
+            } else {
+                [[0.0; 3]; 2]
+            },
             points,
             joints,
             primitives,
             mesh_names: leaves(&mesh_names, "mesh"),
             materials: used.into_iter().map(|i| names[i].clone()).collect(),
             extent: if bounded {
-                (max - min).max_element()
+                (max - min).max_component()
             } else {
                 1.0
             },
@@ -822,11 +867,7 @@ impl ModelGeometry {
 
     /// Each primitive's colors of set `i` of the whole list `sets` (linear RGBA8, blended),
     /// one per triangle corner in the glTF's order.
-    pub fn corner_colors(
-        &self,
-        sets: &[crate::enrich::ColorSet],
-        i: usize,
-    ) -> Vec<crate::preview3d::Corners> {
+    pub fn corner_colors(&self, sets: &[crate::enrich::ColorSet], i: usize) -> Vec<Corners> {
         self.parts
             .iter()
             .map(|part| {
@@ -845,7 +886,7 @@ impl ModelGeometry {
     /// pose; every point in model space. `None` for a joint the skin does not have.
     pub fn hull_points(&self, joint: Option<&str>) -> Option<Vec<[f32; 3]>> {
         let Some(name) = joint else {
-            return Some(self.points.iter().map(|(p, _)| p.to_array()).collect());
+            return Some(self.points.iter().map(|(p, _)| *p).collect());
         };
         let index = self
             .joints
@@ -856,7 +897,7 @@ impl ModelGeometry {
             self.points
                 .iter()
                 .filter(|(_, j)| *j == Some(index))
-                .map(|(p, _)| bind.transform_point3(*p).to_array())
+                .map(|(p, _)| transform_point(&bind, *p))
                 .collect(),
         )
     }
@@ -870,21 +911,19 @@ pub fn geometry(file: &Path) -> Result<ModelGeometry, String> {
     Ok(ModelGeometry::new(&gltf.document, &read, &parts))
 }
 
+/// Positions, and three of their indices per triangle.
+pub type Triangles = (Vec<[f32; 3]>, Vec<[u32; 3]>);
+
 /// Every triangle of the model's default scene, each instance, in model space (mesh space
 /// for skinned ones, at the bind pose); see docs/features/colliders.md#how-it-is-made.
-pub fn triangles(file: &Path) -> Result<(Vec<Vec3>, Vec<[u32; 3]>), String> {
+pub fn triangles(file: &Path) -> Result<Triangles, String> {
     let (gltf, buffers) = load(file)?;
     let read = |buffer: gltf::Buffer<'_>| buffers.get(buffer.index()).map(Vec::as_slice);
     let (parts, _) = read_parts(&gltf.document, &read, &HashMap::new())?;
     let (mut positions, mut triangles) = (Vec::new(), Vec::new());
     for part in &parts {
         let base = positions.len() as u32;
-        positions.extend(
-            part.primitive
-                .vertices
-                .iter()
-                .map(|v| Vec3::from(v.position)),
-        );
+        positions.extend(part.primitive.vertices.iter().map(|v| v.position));
         triangles.extend(
             part.primitive
                 .indices
@@ -1045,12 +1084,7 @@ pub fn compile(
         .filter(|&i| vertex_colors::textured(&sets[i]))
         .collect();
     for part in &mut parts {
-        let positions: Vec<Vec3> = part
-            .primitive
-            .vertices
-            .iter()
-            .map(|v| Vec3::from(v.position))
-            .collect();
+        let positions: Vec<[f32; 3]> = part.primitive.vertices.iter().map(|v| v.position).collect();
         part.primitive.colors = written
             .iter()
             .map(|&i| vertex_colors::colors(&sets, i, &positions, &part.colors))
@@ -1352,8 +1386,8 @@ fn read_primitive<'s>(
     if normals.is_none() {
         let mut flat = Vec::with_capacity(indices.len());
         for triangle in indices.as_chunks::<3>().0 {
-            let [a, b, c] = [0, 1, 2].map(|k| Vec3::from(vertices[triangle[k] as usize].position));
-            let normal = (b - a).cross(c - a).normalize_or_zero().to_array();
+            let [a, b, c] = triangle.map(|i| float3::from(vertices[i as usize].position));
+            let normal = unit((b - a).cross(c - a));
             for &i in triangle {
                 flat.push(Vertex {
                     normal,
@@ -1383,20 +1417,19 @@ fn read_primitive<'s>(
 
     if !instance.skinned {
         let world = instance.world;
-        let linear = Mat3::from_mat4(world);
-        let normal_matrix = linear.inverse().transpose();
+        let linear = world.upper_left();
+        let normal_matrix = world.normal_matrix();
         let mirror = if linear.determinant() < 0.0 {
             -1.0
         } else {
             1.0
         };
         for v in &mut vertices {
-            v.position = world.transform_point3(Vec3::from(v.position)).to_array();
-            v.normal = (normal_matrix * Vec3::from(v.normal))
-                .normalize_or_zero()
-                .to_array();
-            let t = (linear * Vec3::from_slice(&v.tangent[..3])).normalize_or_zero();
-            v.tangent = [t.x, t.y, t.z, v.tangent[3] * mirror];
+            v.position = transform_point(&world, v.position);
+            v.normal = unit(normal_matrix * float3::from(v.normal));
+            let [x, y, z, w] = v.tangent;
+            let [x, y, z] = unit(linear * float3::new(x, y, z));
+            v.tangent = [x, y, z, w * mirror];
         }
         if mirror < 0.0 {
             // Keep triangles front-facing after a mirroring transform.
@@ -1408,30 +1441,37 @@ fn read_primitive<'s>(
     Ok((vertices, indices, has_tangents, colors))
 }
 
-/// MikkTSpace tangents, through Bevy's mesh.
+/// Tangents compatible with MikkTSpace; see docs/features/models.md#geometry.
 fn generate_tangents(vertices: &[Vertex], indices: &[u32]) -> Option<Vec<[f32; 4]>> {
-    let mut mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
+    const TANGENT: usize = 4;
+    let positions: Vec<f32> = vertices.iter().flat_map(|v| v.position).collect();
+    let normals: Vec<f32> = vertices.iter().flat_map(|v| v.normal).collect();
+    let uvs: Vec<f32> = vertices.iter().flat_map(|v| v.uv).collect();
+    let mut corners = vec![0.0; indices.len() * TANGENT];
+    meshoptimizer::generate_tangents(
+        &mut corners,
+        Some(indices),
+        indices.len(),
+        &positions,
+        vertices.len(),
+        12,
+        &normals,
+        12,
+        &uvs,
+        8,
+        meshoptimizer::TANGENT_COMPATIBLE | meshoptimizer::TANGENT_ZERO_FALLBACK,
     )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_POSITION,
-        vertices.iter().map(|v| v.position).collect::<Vec<_>>(),
-    )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_NORMAL,
-        vertices.iter().map(|v| v.normal).collect::<Vec<_>>(),
-    )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_UV_0,
-        vertices.iter().map(|v| v.uv).collect::<Vec<_>>(),
-    )
-    .with_inserted_indices(Indices::U32(indices.to_vec()));
-    mesh.generate_tangents().ok()?;
-    match mesh.attribute(Mesh::ATTRIBUTE_TANGENT)? {
-        VertexAttributeValues::Float32x4(tangents) => Some(tangents.clone()),
-        _ => None,
+    .ok()?;
+    // One per vertex, from the last of its corners that has one: zero is a corner whose UVs
+    // give no direction.
+    let mut out = vec![[1.0, 0.0, 0.0, 1.0]; vertices.len()];
+    for (&i, &[x, y, z, w]) in indices.iter().zip(corners.as_chunks::<TANGENT>().0) {
+        if [x, y, z] != [0.0; 3] {
+            // glTF's V runs down, so its bitangents point the other way.
+            out[i as usize] = [x, y, z, -w];
+        }
     }
+    Some(out)
 }
 
 /// The first skin's joints: bind pose, inverse bind matrices and parents.
@@ -1456,7 +1496,8 @@ fn skeleton(document: &Document, skin: &gltf::Skin<'_>, read: &Read<'_>) -> Vec<
             let (translation, rotation, scale) = node.transform().decomposed();
             let inverse_bind = inverse_binds
                 .get(i)
-                .map_or(Mat4::IDENTITY, Mat4::from_cols_array_2d);
+                .copied()
+                .map_or(float4x4::identity(), matrix);
             Joint {
                 inverse_bind: inverse_bind.to_cols_array(),
                 translation,
@@ -1547,6 +1588,65 @@ pub(crate) mod tests {
 
     fn row<'a>(rows: &'a [(&str, String)], label: &str) -> &'a str {
         &rows.iter().find(|(l, _)| *l == label).unwrap().1
+    }
+
+    #[test]
+    fn transforms_decompose_at_any_scale() {
+        // A quarter turn around Z.
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        let turn = [0.0, 0.0, half, half];
+        for scale in [[1.0f32, 2.0, 3.0], [0.001; 3], [-0.5, 0.5, 0.5]] {
+            let m = float4x4::from_trs([4.0, 5.0, 6.0].into(), turn.into(), scale.into());
+            let (t, r, s) = decompose(&m);
+            assert_eq!(t, [4.0, 5.0, 6.0]);
+            for (got, want) in r.iter().zip(turn).chain(s.iter().zip(scale)) {
+                assert!((got - want).abs() < 1e-6, "{scale:?}: {r:?} {s:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn directions_without_length_are_zero() {
+        assert_eq!(unit(float3::new(0.0, 3.0, 4.0)), [0.0, 0.6, 0.8]);
+        assert_eq!(unit(float3::ZERO), [0.0; 3]);
+        // Normals under a transform that flattens an axis.
+        let flat = float4x4::from_scale(float3::new(1.0, 1.0, 0.0));
+        assert_eq!(
+            unit(flat.normal_matrix() * float3::new(1.0, 0.0, 0.0)),
+            [0.0; 3]
+        );
+    }
+
+    #[test]
+    fn tangents_follow_u_as_gltf_has_it() {
+        let vertex = |x: f32, y: f32, uv: [f32; 2]| Vertex {
+            position: [x, y, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            tangent: [0.0; 4],
+            uv,
+            joints: [0; 4],
+            weights: [0.0; 4],
+        };
+        // A quad with U to the right and V down, then a triangle on its last vertex whose UVs
+        // are all the same.
+        let vertices = [
+            vertex(0.0, 0.0, [0.0, 1.0]),
+            vertex(1.0, 0.0, [1.0, 1.0]),
+            vertex(1.0, 1.0, [1.0, 0.0]),
+            vertex(0.0, 1.0, [0.0, 0.0]),
+            vertex(0.0, 2.0, [0.0, 0.0]),
+            vertex(-1.0, 1.0, [0.0, 0.0]),
+        ];
+        let tangents = generate_tangents(&vertices, &[0, 1, 2, 0, 2, 3, 3, 4, 5]).unwrap();
+        // Normal × tangent · w is up, against V.
+        assert_eq!(tangents, [[1.0, 0.0, 0.0, 1.0]; 6]);
+        let mirrored = vertices.map(|v| Vertex {
+            uv: [1.0 - v.uv[0], v.uv[1]],
+            ..v
+        });
+        let tangents = generate_tangents(&mirrored, &[0, 1, 2, 0, 2, 3]).unwrap();
+        assert_eq!(tangents[..4], [[-1.0, 0.0, 0.0, -1.0]; 4]);
+        assert_eq!(tangents[4], [1.0, 0.0, 0.0, 1.0]);
     }
 
     #[test]

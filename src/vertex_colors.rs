@@ -1,7 +1,7 @@
 //! Color sets: authored ones computed from vertex positions, blends and the order sets are
 //! written in; see docs/features/vertex-colors.md.
 
-use bevy::math::Vec3;
+use matma::float3;
 
 use assetc_colors::space::{linear_to_srgb, srgb_to_linear};
 
@@ -19,10 +19,10 @@ pub fn stored([r, g, b, a]: [u8; 4]) -> [u8; 4] {
 }
 
 /// Position along the gradient of a vertex at `p`, 0 to 1.
-fn position(set: &ColorSet, p: Vec3) -> f64 {
-    let from = Vec3::from(set.from);
-    let span = Vec3::from(set.to) - from;
-    let length2 = span.length_squared();
+fn position(set: &ColorSet, p: [f32; 3]) -> f64 {
+    let (p, from) = (float3::from(p), float3::from(set.from));
+    let span = float3::from(set.to) - from;
+    let length2 = span.length2();
     if length2 <= f32::EPSILON * f32::EPSILON {
         return 0.0;
     }
@@ -37,7 +37,7 @@ fn position(set: &ColorSet, p: Vec3) -> f64 {
 /// A set exported as Texture + UV buffer's coordinates of vertices at `positions`: `t`
 /// along the gradient, and the texture's middle row; see
 /// docs/features/vertex-colors.md#export.
-pub fn uvs(set: &ColorSet, positions: &[Vec3]) -> Vec<[f32; 2]> {
+pub fn uvs(set: &ColorSet, positions: &[[f32; 3]]) -> Vec<[f32; 2]> {
     positions
         .iter()
         .map(|p| [position(set, *p) as f32, 0.5])
@@ -64,7 +64,7 @@ pub fn colored(set: &ColorSet) -> bool {
 }
 
 /// The sRGB color an authored set gives a vertex at `p`.
-fn srgb(set: &ColorSet, p: Vec3) -> [u8; 4] {
+fn srgb(set: &ColorSet, p: [f32; 3]) -> [u8; 4] {
     match set.fill {
         ColorFill::Solid => set.color,
         ColorFill::Linear | ColorFill::Radial => gradient::color_at(&set.stops, position(set, p)),
@@ -72,7 +72,7 @@ fn srgb(set: &ColorSet, p: Vec3) -> [u8; 4] {
 }
 
 /// The stored (linear) color an authored set gives a vertex at `p`, without blending.
-pub fn evaluate(set: &ColorSet, p: Vec3) -> [u8; 4] {
+pub fn evaluate(set: &ColorSet, p: [f32; 3]) -> [u8; 4] {
     stored(srgb(set, p))
 }
 
@@ -186,7 +186,7 @@ fn gltf_colors(gltf: &GltfSets, n: u32, count: usize) -> Vec<[u8; 4]> {
 fn blended(
     sets: &[ColorSet],
     i: usize,
-    positions: &[Vec3],
+    positions: &[[f32; 3]],
     gltf: &GltfSets,
     depth: usize,
 ) -> Vec<[f32; 4]> {
@@ -220,7 +220,12 @@ fn blended(
 
 /// Set `i`'s stored (linear RGBA8) colors of a primitive whose vertices are at `positions`
 /// and whose glTF sets are `gltf`; see docs/features/vertex-colors.md#blending.
-pub fn colors(sets: &[ColorSet], i: usize, positions: &[Vec3], gltf: &GltfSets) -> Vec<[u8; 4]> {
+pub fn colors(
+    sets: &[ColorSet],
+    i: usize,
+    positions: &[[f32; 3]],
+    gltf: &GltfSets,
+) -> Vec<[u8; 4]> {
     let set = &sets[i];
     match (set.gltf, &set.blend) {
         (Some(n), _) => gltf_colors(gltf, n, positions.len()),
@@ -247,21 +252,21 @@ mod tests {
     fn gradients_follow_the_line() {
         let mut set = ColorSet::new("g".into(), [0.0, 0.0, 0.0], [0.0, 2.0, 0.0]);
         // Below the start, at the end and past it.
-        assert_eq!(evaluate(&set, Vec3::new(5.0, -1.0, 0.0)), [0, 0, 0, 255]);
-        assert_eq!(evaluate(&set, Vec3::new(0.0, 2.0, 3.0)), [255; 4]);
-        assert_eq!(evaluate(&set, Vec3::new(0.0, 9.0, 0.0)), [255; 4]);
+        assert_eq!(evaluate(&set, [5.0, -1.0, 0.0]), [0, 0, 0, 255]);
+        assert_eq!(evaluate(&set, [0.0, 2.0, 3.0]), [255; 4]);
+        assert_eq!(evaluate(&set, [0.0, 9.0, 0.0]), [255; 4]);
         // Halfway: sRGB 128 (rounded from 127.5), stored linear.
-        let middle = evaluate(&set, Vec3::new(1.0, 1.0, 1.0));
+        let middle = evaluate(&set, [1.0, 1.0, 1.0]);
         assert_eq!(middle, [55, 55, 55, 255]);
         set.fill = ColorFill::Radial;
-        assert_eq!(evaluate(&set, Vec3::new(2.0, 0.0, 0.0)), [255; 4]);
-        assert_eq!(evaluate(&set, Vec3::new(0.0, -1.0, 0.0)), middle);
+        assert_eq!(evaluate(&set, [2.0, 0.0, 0.0]), [255; 4]);
+        assert_eq!(evaluate(&set, [0.0, -1.0, 0.0]), middle);
         // Ends at one point: the first stop.
         set.to = set.from;
-        assert_eq!(evaluate(&set, Vec3::ONE), [0, 0, 0, 255]);
+        assert_eq!(evaluate(&set, [1.0; 3]), [0, 0, 0, 255]);
         set.fill = ColorFill::Solid;
         set.color = [255, 128, 0, 7];
-        assert_eq!(evaluate(&set, Vec3::ONE), [255, 55, 0, 7]);
+        assert_eq!(evaluate(&set, [1.0; 3]), [255, 55, 0, 7]);
     }
 
     #[test]
@@ -315,7 +320,7 @@ mod tests {
         assert!(blends_with(&sets, 1, 0) && !blends_with(&sets, 0, 1));
         // Half red, half blue in sRGB, stored linear.
         let half = byte(srgb_to_linear(0.5));
-        assert_eq!(colors(&sets, 1, &[Vec3::ZERO], &[]), [[half, 0, half, 255]]);
+        assert_eq!(colors(&sets, 1, &[[0.0; 3]], &[]), [[half, 0, half, 255]]);
         sets[2].blend = blend("b");
         assert!(blends_with(&sets, 2, 0));
         sets[0].blend = blend("c");
@@ -329,7 +334,7 @@ mod tests {
         let mut set = ColorSet::new("g".into(), [0.0; 3], [0.0, 2.0, 0.0]);
         set.export = ColorExport::Texture;
         assert!(check(std::slice::from_ref(&set)).is_ok());
-        let uv = uvs(&set, &[Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 3.0, 0.0)]);
+        let uv = uvs(&set, &[[0.0, 1.0, 0.0], [0.0, 3.0, 0.0]]);
         assert_eq!(uv, [[0.5, 0.5], [1.0, 0.5]]);
         let texture = texture(&set);
         assert_eq!(texture.dimensions(), (256, 1));

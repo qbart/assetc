@@ -456,9 +456,6 @@ pub struct RegionWant {
     pub triangles: Option<Vec<u32>>,
 }
 
-/// A glTF primitive (mesh, primitive) and a color per triangle corner.
-pub type Corners = ((u32, u32), Vec<[u8; 4]>);
-
 /// A color set to show on the model, one color per triangle corner.
 #[derive(Clone, Debug, Default)]
 pub struct ColorView {
@@ -466,7 +463,7 @@ pub struct ColorView {
     pub generation: u64,
     /// Each glTF primitive's linear RGBA8 colors, by mesh and primitive, in the glTF's
     /// triangle order.
-    pub corners: Vec<Corners>,
+    pub corners: Vec<crate::model::Corners>,
 }
 
 /// Where a ray hit the shown model; see docs/features/locators.md#place-on-surface.

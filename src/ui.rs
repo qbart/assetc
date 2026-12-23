@@ -10750,7 +10750,7 @@ fn vertex_colors_tab(
         .geometry
         .as_ref()
         .map_or((Vec::new(), [Vec3::ZERO; 2]), |g| {
-            (g.color_sets.clone(), g.bounds)
+            (g.color_sets.clone(), g.bounds.map(Vec3::from))
         });
     let Some(Ok(edit)) = &mut inspected.mesh else {
         placeholder(ui, "No color sets");

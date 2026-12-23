@@ -5,8 +5,6 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use bevy::math::Vec3;
-
 use crate::chunks::{Bytes, Writer};
 use assetc_collider::{Collider, Settings};
 
@@ -210,7 +208,6 @@ fn ends_with_newline(mut text: String) -> String {
 /// Makes the collider of the model in `file`; see docs/features/colliders.md#how-it-is-made.
 pub fn make(file: &Path, settings: &Settings) -> Result<Collider, String> {
     let (positions, triangles) = crate::model::triangles(file)?;
-    let positions: Vec<[f32; 3]> = positions.iter().map(|p| p.to_array()).collect();
     assetc_collider::decompose(&positions, &triangles, settings)
 }
 
@@ -264,7 +261,7 @@ pub struct Summary {
     pub hulls: u32,
     pub points: u32,
     pub faces: u32,
-    pub bounds: [Vec3; 2],
+    pub bounds: [[f32; 3]; 2],
     pub volume: f32,
     pub model_volume: f32,
     pub mesh: u64,
@@ -281,7 +278,7 @@ pub fn summary(bytes: &[u8]) -> Result<Summary, String> {
     }
     let u32_at = |at: usize| u32::from_le_bytes(desc[at..at + 4].try_into().unwrap());
     let f32_at = |at: usize| f32::from_le_bytes(desc[at..at + 4].try_into().unwrap());
-    let vec_at = |at: usize| Vec3::new(f32_at(at), f32_at(at + 4), f32_at(at + 8));
+    let vec_at = |at: usize| [f32_at(at), f32_at(at + 4), f32_at(at + 8)];
     let summary = Summary {
         chunks: reader.entries().len(),
         hulls: u32_at(0),
@@ -330,7 +327,7 @@ pub fn rows(bytes: &[u8]) -> Result<Vec<(&'static str, String)>, String> {
             "Bounds",
             format!(
                 "{:.2}, {:.2}, {:.2} – {:.2}, {:.2}, {:.2}",
-                min.x, min.y, min.z, max.x, max.y, max.z
+                min[0], min[1], min[2], max[0], max[1], max[2]
             ),
         ),
         ("Mesh", format!("{:#018x}", s.mesh)),
@@ -343,13 +340,18 @@ mod tests {
     use assetc_collider::decompose;
 
     /// An axis-aligned box's 12 triangles, facing out.
-    fn cuboid(min: Vec3, max: Vec3, positions: &mut Vec<[f32; 3]>, triangles: &mut Vec<[u32; 3]>) {
+    fn cuboid(
+        min: [f32; 3],
+        max: [f32; 3],
+        positions: &mut Vec<[f32; 3]>,
+        triangles: &mut Vec<[u32; 3]>,
+    ) {
         let base = positions.len() as u32;
         for i in 0..8 {
             positions.push([
-                if i & 1 == 0 { min.x } else { max.x },
-                if i & 2 == 0 { min.y } else { max.y },
-                if i & 4 == 0 { min.z } else { max.z },
+                if i & 1 == 0 { min[0] } else { max[0] },
+                if i & 2 == 0 { min[1] } else { max[1] },
+                if i & 4 == 0 { min[2] } else { max[2] },
             ]);
         }
         for [a, b, c] in [
@@ -451,18 +453,13 @@ mod tests {
     #[test]
     fn encodes_hulls_back_to_back() {
         let (mut p, mut t) = (Vec::new(), Vec::new());
-        cuboid(Vec3::ZERO, Vec3::new(2.0, 1.0, 1.0), &mut p, &mut t);
-        cuboid(
-            Vec3::new(4.0, 0.0, 0.0),
-            Vec3::new(5.0, 1.0, 1.0),
-            &mut p,
-            &mut t,
-        );
+        cuboid([0.0; 3], [2.0, 1.0, 1.0], &mut p, &mut t);
+        cuboid([4.0, 0.0, 0.0], [5.0, 1.0, 1.0], &mut p, &mut t);
         let collider = decompose(&p, &t, &Settings::default()).unwrap();
         let bytes = encode(&collider, 0x1234);
         let s = summary(&bytes).unwrap();
         assert_eq!((s.chunks, s.hulls, s.points, s.faces), (4, 2, 16, 24));
-        assert_eq!(s.bounds, [Vec3::ZERO, Vec3::new(5.0, 1.0, 1.0)]);
+        assert_eq!(s.bounds, [[0.0; 3], [5.0, 1.0, 1.0]]);
         assert!((s.volume - 3.0).abs() < 1e-4);
         assert_eq!(s.mesh, 0x1234);
         let reader = crate::chunks::Reader::parse(&bytes, FORMAT).unwrap();

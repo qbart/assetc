@@ -369,6 +369,7 @@ dependencies = [
  "clap",
  "egui_extras",
  "globset",
+ "gltf",
  "imgio",
  "matma",
  "meshopt-pure",
