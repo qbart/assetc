@@ -30,7 +30,7 @@ are names, not secrets or checksums.
 
 ```toml
 [dependencies]
-assetc-id = "0.11"
+assetc-id = "0.12"
 ```
 
 ## Contents

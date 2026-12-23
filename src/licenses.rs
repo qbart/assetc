@@ -111,7 +111,7 @@ pub const PROJECTS: [Project; 32] = [
     project(
         "imgio",
         "texture encoding and decoding",
-        "Apache-2.0",
+        "Apache-2.0 AND MIT",
         "github.com/qbart/imgio",
     ),
     project("matma", "path curves", "MIT", "github.com/qbart/matma"),

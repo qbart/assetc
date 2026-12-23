@@ -45,7 +45,7 @@ padding and extrusion, the same frame rectangles to the pixel.
 
 ```toml
 [dependencies]
-assetc-atlas = "0.11"
+assetc-atlas = "0.12"
 ```
 
 ## Contents

@@ -23,7 +23,7 @@ The format specs it follows are in [`docs/spec/`](../docs/spec/), and its API in
 
 ```toml
 [dependencies]
-assetc = "0.11"
+assetc = "0.12"
 ```
 
 ```rust,no_run

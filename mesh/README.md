@@ -18,7 +18,7 @@ Positions, UVs and indices are plain arrays (`[f32; 3]`, `[f32; 2]`, `usize`), s
 
 ```toml
 [dependencies]
-assetc-mesh = "0.11"
+assetc-mesh = "0.12"
 ```
 
 ```rust

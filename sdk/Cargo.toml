@@ -1,6 +1,6 @@
 [package]
 name = "assetc"
-version = "0.11.1"
+version = "0.12.0"
 edition = "2024"
 rust-version = "1.88"
 authors = ["Bartłomiej Wójtowicz"]
@@ -14,4 +14,4 @@ categories = ["game-development", "parser-implementations"]
 
 [dependencies]
 # Asset IDs and name hashes; std only.
-assetc-id = { path = "../id", version = "0.11.1" }
+assetc-id = { path = "../id", version = "0.12.0" }

@@ -1,6 +1,6 @@
 [package]
 name = "assetc-build"
-version = "0.11.1"
+version = "0.12.0"
 edition = "2024"
 rust-version = "1.88"
 authors = ["Bartłomiej Wójtowicz"]
@@ -13,15 +13,15 @@ keywords = ["gamedev", "assets", "build", "gltf", "texture"]
 categories = ["game-development", "development-tools::build-utils"]
 
 [dependencies]
-assetc-id = { path = "../id", version = "0.11.1" }
-assetc-colors = { path = "../colors", version = "0.11.1" }
-assetc-schema = { path = "../schema", version = "0.11.1" }
-assetc-atlas = { path = "../atlas", version = "0.11.1" }
-assetc-noise = { path = "../noise", version = "0.11.1" }
-assetc-mips = { path = "../mips", version = "0.11.1" }
-assetc-mesh = { path = "../mesh", version = "0.11.1" }
-assetc-collider = { path = "../collider", version = "0.11.1" }
-assetc-ibl = { path = "../ibl", version = "0.11.1" }
+assetc-id = { path = "../id", version = "0.12.0" }
+assetc-colors = { path = "../colors", version = "0.12.0" }
+assetc-schema = { path = "../schema", version = "0.12.0" }
+assetc-atlas = { path = "../atlas", version = "0.12.0" }
+assetc-noise = { path = "../noise", version = "0.12.0" }
+assetc-mips = { path = "../mips", version = "0.12.0" }
+assetc-mesh = { path = "../mesh", version = "0.12.0" }
+assetc-collider = { path = "../collider", version = "0.12.0" }
+assetc-ibl = { path = "../ibl", version = "0.12.0" }
 ab_glyph = "0.2.32"
 base64 = "0.23.1"
 globset = "0.4.21"
