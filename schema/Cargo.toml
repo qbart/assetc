@@ -16,7 +16,7 @@ categories = ["game-development", "encoding", "parser-implementations"]
 assetc-id = { path = "../id", version = "0.11.1" }
 assetc-colors = { path = "../colors", version = "0.11.1" }
 # Curves: Hermite segments and their slopes.
-matma = { version = "0.3.0", default-features = false }
+matma = { version = "0.3.1", default-features = false }
 # Files keep their key order when written back.
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
 # Attached structs in TOML files (atlas.toml, .amod).

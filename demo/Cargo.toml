@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 assetc = { path = "../sdk" }
 # Decoding BC and ASTC height maps for depth maps; see docs/features/demo.md.
-imgio = { version = "0.1.0", default-features = false }
+imgio = { version = "0.2.0", default-features = false }
 
 [dependencies.bevy]
 version = "0.20.1"

@@ -14,4 +14,4 @@ categories = ["game-development", "graphics", "mathematics"]
 
 [dependencies]
 # Vector math inside; the API takes and gives plain arrays.
-matma = { version = "0.3.0", default-features = false }
+matma = { version = "0.3.1", default-features = false }
