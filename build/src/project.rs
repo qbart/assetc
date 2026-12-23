@@ -8,7 +8,6 @@ use crate::config::{self, Project};
 use crate::pack::{self, Contents};
 
 /// Why a project does not open, build or pack.
-#[derive(Debug)]
 pub enum Error {
     /// No `assetc.toml` in the folder or any above it.
     NoProject,
@@ -39,6 +38,13 @@ impl fmt::Display for Error {
                 Ok(())
             }
         }
+    }
+}
+
+/// The message, as a build script whose `main` returns the error prints it this way.
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
     }
 }
 
