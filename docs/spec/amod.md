@@ -102,13 +102,14 @@ One table per shape:
 |---------------|-------------------|----------------|---------|
 | `name`        | string            | (required)     | non-empty, unique among the file's shapes |
 | `kind`        | string            | `""`           | free text |
-| `type`        | string            | (required)     | `box`, `sphere`, `capsule` or `hull` |
+| `type`        | string            | (required)     | `box`, `sphere`, `capsule`, `cylinder`, `cone`, `plane`, `circle` or `hull` |
 | `joint`       | string            | (none)         | as a locator's |
 | `translation` | array of 3 floats | `[0, 0, 0]`    | not for `hull` |
 | `rotation`    | array of 4 floats | `[0, 0, 0, 1]` | quaternion `x y z w`, not all zero; not for `hull` |
-| `size`        | array of 3 floats | `[1, 1, 1]`    | `box` only; each > 0 |
-| `radius`      | float             | `0.5`          | `sphere` and `capsule` only; > 0 |
-| `height`      | float             | `1`            | `capsule` only; > 0 |
+| `size`        | array of 3 floats | `[1, 1, 1]`    | `box`: X, Y, Z; each > 0 |
+|               | array of 2 floats | `[1, 1]`       | `plane`: X, Z; each > 0 |
+| `radius`      | float             | `0.5`          | `sphere`, `capsule`, `cylinder`, `cone` and `circle` only; > 0 |
+| `height`      | float             | `1`            | `capsule`, `cylinder` and `cone` only; > 0 |
 | `color`       | string            | (none)         | `#rrggbb`, not compiled |
 | `properties`  | table             | (none)         | as [`[properties]`](#properties), written as a `[shapes.properties]` table after the shape's keys |
 

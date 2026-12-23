@@ -299,10 +299,10 @@ parent's space, without `T · R`.
 |     24 |    4 | `kind_offset`    | u32, in `STRINGS`                                           |
 |     28 |    4 | `kind_len`       | u32, `0` when none                                          |
 |     32 |    4 | `joint`          | i32, index into `SKELETON`; `−1`: mesh space                 |
-|     36 |    4 | `type`           | u32: `0` box, `1` sphere, `2` capsule, `3` hull              |
+|     36 |    4 | `type`           | u32: `0` box, `1` sphere, `2` capsule, `3` hull, `4` circle, `5` plane, `6` cylinder, `7` cone |
 |     40 |   12 | `translation`    | f32 × 3 (zero for a hull)                                   |
 |     52 |   16 | `rotation`       | f32 × 4, unit quaternion `x y z w` (identity for a hull)    |
-|     68 |   12 | `size`           | f32 × 3: box: full size along X, Y, Z; sphere: radius, 0, 0; capsule: radius, height, 0; hull: 0, 0, 0 |
+|     68 |   12 | `size`           | f32 × 3: box: full size along X, Y, Z; sphere, circle: radius, 0, 0; capsule, cylinder, cone: radius, height, 0; plane: size X, 0, size Z; hull: 0, 0, 0 |
 |     80 |    4 | `first_point`    | u32, index of its first point in `SHAPEPTS` (`0` but a hull) |
 |     84 |    4 | `point_count`    | u32, its points (hull only)                                 |
 |     88 |    4 | `first_property` | u32, index of its first property in `SHAPEPRP`               |
@@ -310,7 +310,10 @@ parent's space, without `T · R`.
 
 A capsule's `height` is the distance between the centers of its two
 half-spheres, along its local Y axis; its full length is `height + 2 ·
-radius`.
+radius`. A cylinder's and a cone's `height` is their full length along their
+local Y axis, centered on the translation; a cone's base is at `−height / 2`
+and its apex at `+height / 2`. A plane (a rectangle) and a circle (a disc)
+lie in their local XZ plane, with no thickness; their normal is local +Y.
 
 ## Regions
 

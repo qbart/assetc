@@ -19,10 +19,10 @@ its [`.amesh.bin`](../spec/amesh.bin.md#shapes).
 |-------------|---------|
 | Name        | Non-empty, unique among the model's shapes. The game finds it by the FNV-1a-64 hash of the name. |
 | Kind        | Free text the game groups shapes by (`hitbox`, `collider`, `ragdoll`, `trigger`, …); empty to start with. |
-| Type        | **Box**, **Sphere**, **Capsule** or **Convex hull**. |
+| Type        | **Box**, **Sphere**, **Capsule**, **Cylinder**, **Cone**, **Plane**, **Circle** or **Convex hull**. |
 | Joint       | As a [locator's](locators.md#locator): the first skin's joint, by name; none is model space. |
 | Position, Rotation | The shape's center and orientation in its parent's space (not for hulls). |
-| Size        | Box: **Size** X, Y, Z (full extents along its axes). Sphere: **Radius**. Capsule: **Radius** and **Height**, the distance between the centers of its two half-spheres, along its Y axis. |
+| Size        | Box: **Size** X, Y, Z (full extents along its axes). Sphere: **Radius**. Capsule: **Radius** and **Height**, the distance between the centers of its two half-spheres, along its Y axis. Cylinder: **Radius** and **Height**, its full length along its Y axis. Cone: **Radius** of its base and **Height**, its full length along its Y axis, the base at −Height / 2 and the apex at +Height / 2. Plane: **Size** X, Z, a flat rectangle in its XZ plane. Circle: **Radius**, a flat disc in its XZ plane. |
 | Properties  | Key / value pairs, as the [model's](properties.md#property). |
 | Color       | The color it is drawn in, for assetc only (not compiled). |
 
@@ -34,6 +34,10 @@ its [`.amesh.bin`](../spec/amesh.bin.md#shapes).
   changes. Fewer than four vertices that are not all in one plane make no
   hull: the build fails for the model (`<file>.amod: shape "<name>": no
   hull`).
+- **Plane** and **Circle** are flat: they have no thickness, and their
+  normal is their +Y axis (what the game does with the side it points to,
+  such as a one-sided trigger or a ground plane taken as unbounded, is up to
+  it).
 - Model space is the [locators'](locators.md#locator).
 
 ## Shapes tab
@@ -52,13 +56,17 @@ tree. It works like the [Locators tab](locators.md#locators-tab):
 - Body:
   - **Gizmo** (Move / Rotate group, as the locators'; not for hulls).
   - **Name** (text; an empty or taken name gets the old one back), **Kind**
-    (text), **Type** (dropdown `Box`, `Sphere`, `Capsule`, `Convex hull`;
-    switching keeps the size values that apply and gives the others
-    defaults: a tenth of the model's extent).
+    (text), **Type** (dropdown `Box`, `Sphere`, `Capsule`, `Cylinder`,
+    `Cone`, `Plane`, `Circle`, `Convex hull`; switching keeps the size values
+    that apply and gives the others defaults: a tenth of the model's extent,
+    half that for a radius. A radius is kept between the types that have one,
+    a height between Capsule, Cylinder and Cone, and Size X and Z between Box
+    and Plane).
   - **Color**: the locators' swatches.
   - **Joint**: as the locators' (choosing one puts the shape on it).
   - **Position**, **Rotation** (as the locators'), then by type: **Size**
-    X, Y, Z, **Radius**, or **Radius** and **Height** (drag fields, three
+    X, Y, Z (Box), **Size X** and **Size Z** (Plane), **Radius** (Sphere, Circle), or
+    **Radius** and **Height** (Capsule, Cylinder, Cone) (drag fields, three
     decimals, at least 0.001). A hull shows instead a weak line `<n> points
     around <joint>` (or `around the model`).
   - **Properties**: the [property editor](properties.md#properties-tab).
@@ -74,8 +82,13 @@ The model's preview draws its visible shapes as wireframes over the model
 - **Box**: its 12 edges. **Sphere**: three circles, across its X, Y and Z
   axes (48 segments). **Capsule**: the circles where its half-spheres meet
   the cylinder (across Y), four lines along Y between them, and two
-  half-circles over each end (in the XY and ZY planes). **Hull**: the edges
-  of its faces.
+  half-circles over each end (in the XY and ZY planes). **Cylinder**: the
+  circles of its two ends (across Y) and four lines along Y between them.
+  **Cone**: the circle of its base (across Y) and four lines from it to the
+  apex. **Plane**: its 4 edges. **Circle**: its circle. A plane and a circle
+  also get their normal: a line from the center along +Y, a quarter of their
+  width (the smaller of X and Z for a plane, the diameter for a circle).
+  **Hull**: the edges of its faces.
 - 1 px in the shape's color (`TEXT_WEAK` without one); the chosen shape
   2 px and brighter (its color mixed halfway to white).
 - With the **Shapes** tab showing, the [gizmo](locators.md#3d-view) (and
