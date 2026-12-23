@@ -56,19 +56,22 @@ as the files and the Inspector use them.
 
 ## Publishing
 
-`make publish` publishes every published crate, `assetc-colors`, then
-[`assetc-atlas`](atlas-crate.md), [`assetc-noise`](noise-crate.md) and
-[`assetc-mips`](mips-crate.md) (which depend on it), [`assetc-mesh`](mesh-crate.md), [`assetc-collider`](collider-crate.md),
-[`assetc-ibl`](ibl-crate.md), then the SDK `assetc`; each also has a target of its
-own. A `-check` target does everything but the upload
-(`cargo publish --dry-run`); the atlas, noise and mips checks need the
-`assetc-colors` version they name already on crates.io, as packaging
-resolves it from there:
+`make publish` publishes every published crate, [`assetc-id`](id-crate.md),
+`assetc-colors`, then [`assetc-schema`](schema-crate.md) (which depends on
+both), [`assetc-atlas`](atlas-crate.md), [`assetc-noise`](noise-crate.md) and
+[`assetc-mips`](mips-crate.md) (which depend on `assetc-colors`), [`assetc-mesh`](mesh-crate.md), [`assetc-collider`](collider-crate.md),
+[`assetc-ibl`](ibl-crate.md), then the SDK `assetc` (which depends on
+`assetc-id`); each also has a target of its own. A `-check` target does
+everything but the upload (`cargo publish --dry-run`); the checks of crates
+that depend on `assetc-id` or `assetc-colors` need the version they name
+already on crates.io, as packaging resolves it from there:
 
 | Target | Runs |
 |--------|------|
-| `make publish` | `publish-colors`, `publish-atlas`, `publish-noise`, `publish-mips`, `publish-mesh`, `publish-collider`, `publish-ibl`, then `publish-sdk` |
+| `make publish` | `publish-id`, `publish-colors`, `publish-schema`, `publish-atlas`, `publish-noise`, `publish-mips`, `publish-mesh`, `publish-collider`, `publish-ibl`, then `publish-sdk` |
+| `make publish-id` | `cargo publish -p assetc-id` |
 | `make publish-colors` | `cargo publish -p assetc-colors` |
+| `make publish-schema` | `cargo publish -p assetc-schema` |
 | `make publish-atlas` | `cargo publish -p assetc-atlas` |
 | `make publish-noise` | `cargo publish -p assetc-noise` |
 | `make publish-mips` | `cargo publish -p assetc-mips` |
@@ -76,8 +79,10 @@ resolves it from there:
 | `make publish-collider` | `cargo publish -p assetc-collider` |
 | `make publish-ibl` | `cargo publish -p assetc-ibl` |
 | `make publish-sdk` | `cargo publish -p assetc` |
-| `make publish-check` | `publish-check-colors`, `publish-check-atlas`, `publish-check-noise`, `publish-check-mips`, `publish-check-mesh`, `publish-check-collider`, `publish-check-ibl`, then `publish-check-sdk` |
+| `make publish-check` | `publish-check-id`, `publish-check-colors`, `publish-check-schema`, `publish-check-atlas`, `publish-check-noise`, `publish-check-mips`, `publish-check-mesh`, `publish-check-collider`, `publish-check-ibl`, then `publish-check-sdk` |
+| `make publish-check-id` | `cargo publish -p assetc-id --dry-run` |
 | `make publish-check-colors` | `cargo publish -p assetc-colors --dry-run` |
+| `make publish-check-schema` | `cargo publish -p assetc-schema --dry-run` |
 | `make publish-check-atlas` | `cargo publish -p assetc-atlas --dry-run` |
 | `make publish-check-noise` | `cargo publish -p assetc-noise --dry-run` |
 | `make publish-check-mips` | `cargo publish -p assetc-mips --dry-run` |

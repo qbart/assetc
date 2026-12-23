@@ -164,7 +164,7 @@ Keybindings: [KEYS.md](KEYS.md). Layout and look: [docs/features/gui.md](docs/fe
 
 ## SDK: the `assetc` crate
 
-[`sdk/`](sdk/) is the `assetc` crate on crates.io: the runtime side of assetc, for the game. It reads every output format above, from a `.pak` or an output directory, into plain Rust values. It depends on **nothing but `std`**: no Bevy, glTF, meshoptimizer, image or shader crates, and none of the compiler's code.
+[`sdk/`](sdk/) is the `assetc` crate on crates.io: the runtime side of assetc, for the game. It reads every output format above, from a `.pak` or an output directory, into plain Rust values. It depends on **nothing but `std`** and [`assetc-id`](#ids-the-assetc-id-crate) (itself `std` only): no Bevy, glTF, meshoptimizer, image or shader crates, and none of the compiler's code.
 
 ```toml
 [dependencies]
@@ -260,6 +260,28 @@ assetc-ibl = "0.10"
 ```
 
 See [docs/features/ibl-crate.md](docs/features/ibl-crate.md) and [ibl/README.md](ibl/README.md).
+
+## IDs: the `assetc-id` crate
+
+[`id/`](id/) is how assetc names assets: the FNV-1a-64 hash behind every asset ID and name hash, and the rules that turn an input path into the ID of what the build makes of it (`textures/Grass.png` → `textures/Grass`, `Fox.glb` → `Fox.amesh.bin`). The compiler, the schema crate and the SDK all use it, so IDs computed anywhere agree. It depends on nothing but `std`.
+
+```toml
+[dependencies]
+assetc-id = "0.10"
+```
+
+See [docs/features/id-crate.md](docs/features/id-crate.md) and [id/README.md](id/README.md).
+
+## Schemas and data: the `assetc-schema` crate
+
+[`schema/`](schema/) is assetc's typed data as a crate of its own: `.aschema` schemas, `.adata` data files and structs attached to other assets, read, checked (with assetc's messages), written back and compiled into `.aschema.bin` and `.adata.bin`, byte for byte as assetc builds them. For editors and tools that make or check game data outside assetc.
+
+```toml
+[dependencies]
+assetc-schema = "0.10"
+```
+
+See [docs/features/schema-crate.md](docs/features/schema-crate.md) and [schema/README.md](schema/README.md).
 
 ## Sample assets
 
