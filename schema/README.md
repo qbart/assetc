@@ -15,7 +15,7 @@ Asset IDs and name hashes come from `assetc-id`, so they match the rest of a bui
 
 ```toml
 [dependencies]
-assetc-schema = "0.10"
+assetc-schema = "0.11"
 ```
 
 ```rust

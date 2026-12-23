@@ -46,7 +46,7 @@ same problems with the same messages, the same JSON written back, the same
 
 ```toml
 [dependencies]
-assetc-schema = "0.10"
+assetc-schema = "0.11"
 ```
 
 ## Contents

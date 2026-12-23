@@ -17,7 +17,7 @@ Images are [`assetc-colors`](https://crates.io/crates/assetc-colors)' `Image` (R
 
 ```toml
 [dependencies]
-assetc-mips = "0.10"
+assetc-mips = "0.11"
 ```
 
 ```rust

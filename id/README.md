@@ -16,7 +16,7 @@ It depends on nothing but `std`. The rules are in [`docs/features/build.md#asset
 
 ```toml
 [dependencies]
-assetc-id = "0.10"
+assetc-id = "0.11"
 ```
 
 ```rust

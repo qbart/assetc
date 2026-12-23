@@ -35,7 +35,7 @@ the same [alpha coverage](textures.md#alpha-coverage), the same
 
 ```toml
 [dependencies]
-assetc-mips = "0.10"
+assetc-mips = "0.11"
 ```
 
 ## Contents
