@@ -473,6 +473,19 @@ manifest entry; collisions are build errors as usual. The build prints one
 line per model, e.g.
 `models/Fox.glb -> models/Fox.amesh.bin (1728 vertices, 576 triangles, 1 submesh, 12 meshlets, 24 joints, 3 clips, 1 material, 1 texture)`.
 
+### Reading glTF
+
+- The build reads models without Bevy: files with the pure Rust
+  [`gltf`](https://crates.io/crates/gltf) crate, transforms with `matma`,
+  tangents with `meshopt-pure`. Only the [preview](#preview) uses Bevy's glTF
+  loader.
+- `gltf` is built with the extensions Bevy's loader has
+  (`KHR_lights_punctual`, `KHR_materials_emissive_strength`, `_ior`,
+  `_specular`, `_transmission`, `_unlit`, `_volume` and
+  `KHR_texture_transform`), so a file requiring one of them is read by both.
+  Of these the build uses only the emissive strength. A file requiring
+  another extension fails (`not a valid glTF file: …`).
+
 ### Names
 
 - `<material>` is the glTF material's name when it is non-empty, unique among
@@ -494,8 +507,9 @@ line per model, e.g.
   `skin`) are left in mesh space, as glTF ignores their node transform.
 - Attributes: `POSITION` (required); `NORMAL` (missing: flat normals, the
   triangles' own); `TEXCOORD_0` (missing: `0, 0`); `TANGENT` (missing:
-  generated with MikkTSpace when there are UVs, otherwise zero and
-  `DESC.flags` bit 0 cleared); `JOINTS_0` / `WEIGHTS_0` for skinning.
+  generated when there are UVs, compatible with MikkTSpace, with
+  meshoptimizer; `1, 0, 0, 1` for a vertex whose triangles all have UVs of
+  zero area; without UVs zero and `DESC.flags` bit 0 cleared); `JOINTS_0` / `WEIGHTS_0` for skinning.
   Weights are renormalized to sum 1. `COLOR_n` become
   [color sets](vertex-colors.md).
 - Per submesh: the vertex order is optimized for the GPU's vertex cache, then
