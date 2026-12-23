@@ -126,15 +126,52 @@ pub fn free_name(base: &str, taken: impl Fn(&str) -> bool) -> String {
 /// What a shape is, with its size; see docs/features/shapes.md#shape.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ShapeType {
-    Box { size: [f32; 3] },
-    Sphere { radius: f32 },
-    Capsule { radius: f32, height: f32 },
+    Box {
+        size: [f32; 3],
+    },
+    Sphere {
+        radius: f32,
+    },
+    Capsule {
+        radius: f32,
+        height: f32,
+    },
     Hull,
+    /// A disc in its XZ plane.
+    Circle {
+        radius: f32,
+    },
+    /// A rectangle in its XZ plane: its size along X and Z.
+    Plane {
+        size: [f32; 2],
+    },
+    Cylinder {
+        radius: f32,
+        height: f32,
+    },
+    /// Base at `-height / 2`, apex at `+height / 2`.
+    Cone {
+        radius: f32,
+        height: f32,
+    },
 }
 
 impl ShapeType {
-    pub const NAMES: [&'static str; 4] = ["Box", "Sphere", "Capsule", "Convex hull"];
-    const KEYS: [&'static str; 4] = ["box", "sphere", "capsule", "hull"];
+    pub const NAMES: [&'static str; 8] = [
+        "Box",
+        "Sphere",
+        "Capsule",
+        "Convex hull",
+        "Circle",
+        "Plane",
+        "Cylinder",
+        "Cone",
+    ];
+    const KEYS: [&'static str; 8] = [
+        "box", "sphere", "capsule", "hull", "circle", "plane", "cylinder", "cone",
+    ];
+    /// Indices in the order the Type dropdown lists them.
+    pub const MENU: [usize; 8] = [0, 1, 2, 6, 7, 5, 4, 3];
 
     /// Index in [`Self::NAMES`], and the `type` field of the compiled record.
     pub fn index(self) -> usize {
@@ -143,31 +180,54 @@ impl ShapeType {
             Self::Sphere { .. } => 1,
             Self::Capsule { .. } => 2,
             Self::Hull => 3,
+            Self::Circle { .. } => 4,
+            Self::Plane { .. } => 5,
+            Self::Cylinder { .. } => 6,
+            Self::Cone { .. } => 7,
         }
     }
 
-    /// Type `index` keeping the sizes that apply; others are `extent / 10`.
+    fn radius(self) -> Option<f32> {
+        match self {
+            Self::Sphere { radius }
+            | Self::Circle { radius }
+            | Self::Capsule { radius, .. }
+            | Self::Cylinder { radius, .. }
+            | Self::Cone { radius, .. } => Some(radius),
+            _ => None,
+        }
+    }
+
+    fn height(self) -> Option<f32> {
+        match self {
+            Self::Capsule { height, .. }
+            | Self::Cylinder { height, .. }
+            | Self::Cone { height, .. } => Some(height),
+            _ => None,
+        }
+    }
+
+    /// Type `index` keeping the sizes that apply; others are `extent / 10`
+    /// (a radius half that).
     pub fn with_index(self, index: usize, extent: f32) -> Self {
         let tenth = extent / 10.0;
-        let radius = match self {
-            Self::Sphere { radius } | Self::Capsule { radius, .. } => radius,
-            _ => tenth / 2.0,
+        let radius = self.radius().unwrap_or(tenth / 2.0);
+        let height = self.height().unwrap_or(tenth);
+        let size = match self {
+            Self::Box { size } => size,
+            Self::Plane { size: [x, z] } => [x, tenth, z],
+            _ => [tenth; 3],
         };
         match index {
-            0 => Self::Box {
-                size: match self {
-                    Self::Box { size } => size,
-                    _ => [tenth; 3],
-                },
-            },
+            0 => Self::Box { size },
             1 => Self::Sphere { radius },
-            2 => Self::Capsule {
-                radius,
-                height: match self {
-                    Self::Capsule { height, .. } => height,
-                    _ => tenth,
-                },
+            2 => Self::Capsule { radius, height },
+            4 => Self::Circle { radius },
+            5 => Self::Plane {
+                size: [size[0], size[2]],
             },
+            6 => Self::Cylinder { radius, height },
+            7 => Self::Cone { radius, height },
             _ => Self::Hull,
         }
     }
@@ -291,7 +351,11 @@ pub fn parse_shapes(value: toml::Value) -> Result<Vec<Shape>, String> {
             let index = ShapeType::KEYS
                 .iter()
                 .position(|k| *k == ty)
-                .ok_or_else(|| fail(format!("type {ty:?} is not box, sphere, capsule or hull")))?;
+                .ok_or_else(|| {
+                    fail(format!(
+                        "type {ty:?} is not box, sphere, capsule, cylinder, cone, plane, circle or hull"
+                    ))
+                })?;
             let positive = |name: &str, v: f32| {
                 if v > 0.0 {
                     Ok(v)
@@ -309,10 +373,16 @@ pub fn parse_shapes(value: toml::Value) -> Result<Vec<Shape>, String> {
                 .map(|v| float("height", &v).and_then(|h| positive("height", h)))
                 .transpose()
                 .map_err(fail)?;
+            // A plane's two values go in X and Z.
             let size = table
                 .remove("size")
                 .map(|v| {
-                    let size = floats::<3>("size", &v)?;
+                    let size = if index == 5 {
+                        let [x, z] = floats::<2>("size", &v)?;
+                        [x, 1.0, z]
+                    } else {
+                        floats::<3>("size", &v)?
+                    };
                     for s in size {
                         positive("size", s)?;
                     }
@@ -333,17 +403,19 @@ pub fn parse_shapes(value: toml::Value) -> Result<Vec<Shape>, String> {
             if rotation.is_some_and(|r| r == [0.0; 4]) {
                 return Err(fail("zero rotation".into()));
             }
-            let misplaced = match index {
-                0 => radius.map(|_| "radius").or(height.map(|_| "height")),
-                1 => size.map(|_| "size").or(height.map(|_| "height")),
-                2 => size.map(|_| "size"),
-                _ => size
-                    .map(|_| "size")
-                    .or(radius.map(|_| "radius"))
-                    .or(height.map(|_| "height"))
-                    .or(translation.map(|_| "translation"))
-                    .or(rotation.map(|_| "rotation")),
-            };
+            let has_size = matches!(index, 0 | 5);
+            let has_radius = matches!(index, 1 | 2 | 4 | 6 | 7);
+            let has_height = matches!(index, 2 | 6 | 7);
+            let placed = index != 3;
+            let misplaced = [
+                ("size", size.is_some() && !has_size),
+                ("radius", radius.is_some() && !has_radius),
+                ("height", height.is_some() && !has_height),
+                ("translation", translation.is_some() && !placed),
+                ("rotation", rotation.is_some() && !placed),
+            ]
+            .into_iter()
+            .find_map(|(key, wrong)| wrong.then_some(key));
             if let Some(key) = misplaced {
                 return Err(fail(format!("{key} does not apply to a {ty}")));
             }
@@ -355,6 +427,21 @@ pub fn parse_shapes(value: toml::Value) -> Result<Vec<Shape>, String> {
                     radius: radius.unwrap_or(0.5),
                 },
                 2 => ShapeType::Capsule {
+                    radius: radius.unwrap_or(0.5),
+                    height: height.unwrap_or(1.0),
+                },
+                4 => ShapeType::Circle {
+                    radius: radius.unwrap_or(0.5),
+                },
+                5 => {
+                    let [x, _, z] = size.unwrap_or([1.0; 3]);
+                    ShapeType::Plane { size: [x, z] }
+                }
+                6 => ShapeType::Cylinder {
+                    radius: radius.unwrap_or(0.5),
+                    height: height.unwrap_or(1.0),
+                },
+                7 => ShapeType::Cone {
                     radius: radius.unwrap_or(0.5),
                     height: height.unwrap_or(1.0),
                 },
@@ -428,8 +515,13 @@ pub fn write_shapes(shapes: &[Shape], out: &mut String) {
         }
         match shape.shape {
             ShapeType::Box { size } => *out += &format!("size = {}\n", write_floats(&size)),
-            ShapeType::Sphere { radius } => *out += &format!("radius = {radius:?}\n"),
-            ShapeType::Capsule { radius, height } => {
+            ShapeType::Plane { size } => *out += &format!("size = {}\n", write_floats(&size)),
+            ShapeType::Sphere { radius } | ShapeType::Circle { radius } => {
+                *out += &format!("radius = {radius:?}\n");
+            }
+            ShapeType::Capsule { radius, height }
+            | ShapeType::Cylinder { radius, height }
+            | ShapeType::Cone { radius, height } => {
                 *out += &format!("radius = {radius:?}\nheight = {height:?}\n");
             }
             ShapeType::Hull => {}
@@ -1117,6 +1209,43 @@ pub fn write_events(events: &[Event], out: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shape_types_keep_the_sizes_that_apply() {
+        let cone = ShapeType::Cone {
+            radius: 0.3,
+            height: 2.0,
+        };
+        assert_eq!(
+            cone.with_index(6, 10.0),
+            ShapeType::Cylinder {
+                radius: 0.3,
+                height: 2.0
+            }
+        );
+        assert_eq!(cone.with_index(4, 10.0), ShapeType::Circle { radius: 0.3 });
+        assert_eq!(
+            cone.with_index(5, 10.0),
+            ShapeType::Plane { size: [1.0, 1.0] }
+        );
+        let plane = ShapeType::Plane { size: [2.0, 3.0] };
+        assert_eq!(
+            plane.with_index(0, 10.0),
+            ShapeType::Box {
+                size: [2.0, 1.0, 3.0]
+            }
+        );
+        assert_eq!(
+            plane.with_index(7, 10.0),
+            ShapeType::Cone {
+                radius: 0.5,
+                height: 1.0
+            }
+        );
+        let mut menu = ShapeType::MENU;
+        menu.sort();
+        assert_eq!(menu, [0, 1, 2, 3, 4, 5, 6, 7]);
+    }
 
     #[test]
     fn values_convert_between_types() {

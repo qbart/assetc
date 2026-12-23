@@ -227,7 +227,7 @@ pub struct CompiledShape {
     pub kind: String,
     /// Index into the skeleton; `-1` is mesh space.
     pub joint: i32,
-    /// `type`: 0 box, 1 sphere, 2 capsule, 3 hull.
+    /// `type`: 0 box, 1 sphere, 2 capsule, 3 hull, 4 circle, 5 plane, 6 cylinder, 7 cone.
     pub shape: u32,
     pub translation: [f32; 3],
     pub rotation: [f32; 4],
@@ -2180,11 +2180,13 @@ fn enrichment_cell(
             -1 => "—".into(),
             joint => joint.to_string(),
         },
-        ("SHAPES", 3) => ["box", "sphere", "capsule", "hull"]
-            .get(u32_at(p, 96, row, 36))
-            .copied()
-            .unwrap_or("?")
-            .to_owned(),
+        ("SHAPES", 3) => [
+            "box", "sphere", "capsule", "hull", "circle", "plane", "cylinder", "cone",
+        ]
+        .get(u32_at(p, 96, row, 36))
+        .copied()
+        .unwrap_or("?")
+        .to_owned(),
         ("SHAPES", 4) => vector(&floats(40, 3)),
         ("SHAPES", 5) => vector(&floats(52, 4)),
         ("SHAPES", 6) => vector(&floats(68, 3)),

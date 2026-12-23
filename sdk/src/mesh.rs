@@ -210,6 +210,14 @@ pub enum ShapeType {
     Capsule,
     /// The volume of [`Shape::points`].
     Hull,
+    /// A disc in the XZ plane, normal +Y; `size[0]` is the radius.
+    Circle,
+    /// A rectangle in the XZ plane, normal +Y; `size[0]` and `size[2]` are its size along X and Z.
+    Plane,
+    /// `size[0]` is the radius, `size[1]` the full height along Y.
+    Cylinder,
+    /// `size[0]` is the base's radius, `size[1]` the full height along Y; the apex is at +Y.
+    Cone,
 }
 
 /// A simple volume; see docs/spec/amesh.bin.md#shapes.
@@ -608,6 +616,10 @@ impl Mesh {
                     1 => ShapeType::Sphere,
                     2 => ShapeType::Capsule,
                     3 => ShapeType::Hull,
+                    4 => ShapeType::Circle,
+                    5 => ShapeType::Plane,
+                    6 => ShapeType::Cylinder,
+                    7 => ShapeType::Cone,
                     t => return Err(s.err(format!("unknown shape type {t}"))),
                 };
                 Ok(Shape {

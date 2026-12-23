@@ -8948,7 +8948,7 @@ fn canvas_model(
     out
 }
 
-/// The lines of a box, sphere or capsule in its own space; see docs/features/shapes.md#3d-view.
+/// The lines of a shape (but a hull) in its own space; see docs/features/shapes.md#3d-view.
 fn shape_segments(shape: ShapeType) -> Vec<[bevy::math::Vec3; 2]> {
     use bevy::math::Vec3;
     use std::f32::consts::{PI, TAU};
@@ -8999,6 +8999,39 @@ fn shape_segments(shape: ShapeType) -> Vec<[bevy::math::Vec3; 2]> {
                 arc(&mut out, top, u, Vec3::Y * r, PI, 24);
                 arc(&mut out, -top, u, -Vec3::Y * r, PI, 24);
             }
+        }
+        ShapeType::Cylinder { radius: r, height } => {
+            let top = Vec3::Y * height / 2.0;
+            for end in [top, -top] {
+                arc(&mut out, end, Vec3::X * r, Vec3::Z * r, TAU, 48);
+            }
+            for side in [Vec3::X * r, -Vec3::X * r, Vec3::Z * r, -Vec3::Z * r] {
+                out.push([top + side, -top + side]);
+            }
+        }
+        ShapeType::Cone { radius: r, height } => {
+            let apex = Vec3::Y * height / 2.0;
+            arc(&mut out, -apex, Vec3::X * r, Vec3::Z * r, TAU, 48);
+            for side in [Vec3::X * r, -Vec3::X * r, Vec3::Z * r, -Vec3::Z * r] {
+                out.push([-apex + side, apex]);
+            }
+        }
+        ShapeType::Plane { size: [x, z] } => {
+            let (hx, hz) = (x / 2.0, z / 2.0);
+            let corners = [
+                Vec3::new(-hx, 0.0, -hz),
+                Vec3::new(hx, 0.0, -hz),
+                Vec3::new(hx, 0.0, hz),
+                Vec3::new(-hx, 0.0, hz),
+            ];
+            for k in 0..4 {
+                out.push([corners[k], corners[(k + 1) % 4]]);
+            }
+            out.push([Vec3::ZERO, Vec3::Y * x.min(z) / 4.0]);
+        }
+        ShapeType::Circle { radius: r } => {
+            arc(&mut out, Vec3::ZERO, Vec3::X * r, Vec3::Z * r, TAU, 48);
+            out.push([Vec3::ZERO, Vec3::Y * r / 2.0]);
         }
         ShapeType::Hull => {}
     }
@@ -9959,8 +9992,8 @@ fn shape_fields(
                 .width(width - 8.0)
                 .selected_text(ShapeType::NAMES[index])
                 .show_ui(ui, |ui| {
-                    for (k, name) in ShapeType::NAMES.into_iter().enumerate() {
-                        ui.selectable_value(&mut index, k, name);
+                    for k in ShapeType::MENU {
+                        ui.selectable_value(&mut index, k, ShapeType::NAMES[k]);
                     }
                 });
             if index != shape.shape.index() {
@@ -9995,8 +10028,16 @@ fn shape_fields(
                 rotation_row(ui, &mut shape.rotation);
                 match other {
                     ShapeType::Box { size } => vec3_row(ui, "Size", size, 0.01, 3, Some(0.001)),
-                    ShapeType::Sphere { radius } => length_row(ui, "Radius", radius),
-                    ShapeType::Capsule { radius, height } => {
+                    ShapeType::Plane { size: [x, z] } => {
+                        length_row(ui, "Size X", x);
+                        length_row(ui, "Size Z", z);
+                    }
+                    ShapeType::Sphere { radius } | ShapeType::Circle { radius } => {
+                        length_row(ui, "Radius", radius);
+                    }
+                    ShapeType::Capsule { radius, height }
+                    | ShapeType::Cylinder { radius, height }
+                    | ShapeType::Cone { radius, height } => {
                         length_row(ui, "Radius", radius);
                         length_row(ui, "Height", height);
                     }

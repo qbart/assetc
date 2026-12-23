@@ -292,8 +292,13 @@ fn resolve_shapes(
             let joint = joint_index(s.joint.as_deref(), joints).map_err(fail)?;
             let (size, points) = match s.shape {
                 ShapeType::Box { size } => (size, Vec::new()),
-                ShapeType::Sphere { radius } => ([radius, 0.0, 0.0], Vec::new()),
-                ShapeType::Capsule { radius, height } => ([radius, height, 0.0], Vec::new()),
+                ShapeType::Sphere { radius } | ShapeType::Circle { radius } => {
+                    ([radius, 0.0, 0.0], Vec::new())
+                }
+                ShapeType::Capsule { radius, height }
+                | ShapeType::Cylinder { radius, height }
+                | ShapeType::Cone { radius, height } => ([radius, height, 0.0], Vec::new()),
+                ShapeType::Plane { size: [x, z] } => ([x, 0.0, z], Vec::new()),
                 ShapeType::Hull => {
                     let points = geometry
                         .hull_points(s.joint.as_deref())
@@ -2000,6 +2005,17 @@ name = "neck"
 type = "capsule"
 joint = "b_Neck_04"
 
+[[shapes]]
+name = "floor"
+type = "plane"
+size = [2.0, 3.0]
+
+[[shapes]]
+name = "sight"
+type = "cone"
+radius = 0.5
+height = 2.0
+
 [[regions]]
 name = "fur"
 color = "#f97316"
@@ -2037,6 +2053,11 @@ submeshes = [[0, 0], [3, 1]]
         assert!(points >= 4 && points <= head.len(), "{points}");
         assert_eq!(amesh::cell(mesh, "SHAPES", 0, 3), "6");
         assert_eq!(amesh::cell(mesh, "SHAPES", 1, 4), "capsule");
+        // A plane's size is X, 0, Z; a cone's radius, height, 0.
+        assert_eq!(amesh::cell(mesh, "SHAPES", 2, 4), "plane");
+        assert_eq!(amesh::cell(mesh, "SHAPES", 2, 7), "2.000, 0.000, 3.000");
+        assert_eq!(amesh::cell(mesh, "SHAPES", 3, 4), "cone");
+        assert_eq!(amesh::cell(mesh, "SHAPES", 3, 7), "0.500, 2.000, 0.000");
         // Every triangle is fur; one is also the spot (the run on a missing mesh is ignored).
         let masks = reader.require("TRIREGN").unwrap();
         let masks: Vec<u32> = (0..masks.len() / 4)

@@ -665,6 +665,38 @@ damage = 2.0
 name = "body"
 type = "hull"
 
+[[shapes]]
+name = "floor"
+type = "plane"
+translation = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+size = [2.0, 3.0]
+
+[[shapes]]
+name = "spawn"
+type = "circle"
+translation = [0.0, 0.0, 1.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+radius = 1.5
+
+[[shapes]]
+name = "pillar"
+type = "cylinder"
+translation = [1.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+radius = 0.25
+height = 2.0
+
+[[shapes]]
+name = "sight"
+kind = "vision"
+type = "cone"
+joint = "Head"
+translation = [0.0, 0.0, 2.0]
+rotation = [0.70710677, 0.0, 0.0, 0.70710677]
+radius = 1.0
+height = 4.0
+
 [[regions]]
 name = "armor"
 tags = ["metal"]
@@ -751,6 +783,22 @@ sound = "step_grass"
         );
         assert_eq!(amod.shapes[0].properties["damage"], PropValue::Float(2.0));
         assert_eq!(amod.shapes[1].shape, ShapeType::Hull);
+        assert_eq!(amod.shapes[2].shape, ShapeType::Plane { size: [2.0, 3.0] });
+        assert_eq!(amod.shapes[3].shape, ShapeType::Circle { radius: 1.5 });
+        assert_eq!(
+            amod.shapes[4].shape,
+            ShapeType::Cylinder {
+                radius: 0.25,
+                height: 2.0
+            }
+        );
+        assert_eq!(
+            amod.shapes[5].shape,
+            ShapeType::Cone {
+                radius: 1.0,
+                height: 4.0
+            }
+        );
         assert_eq!(amod.regions[0].triangles.len(), 52);
         assert!(amod.regions[0].submeshes.contains(&(1, 0)));
         assert_eq!(amod.paths[0].points[1], [0.0, 0.1, -0.2]);
@@ -775,7 +823,12 @@ sound = "step_grass"
         for bad in [
             "[properties]\na = [1]\n",
             "[[shapes]]\nname = \"a\"\n",
-            "[[shapes]]\nname = \"a\"\ntype = \"cone\"\n",
+            "[[shapes]]\nname = \"a\"\ntype = \"torus\"\n",
+            "[[shapes]]\nname = \"a\"\ntype = \"plane\"\nsize = [1.0, 1.0, 1.0]\n",
+            "[[shapes]]\nname = \"a\"\ntype = \"plane\"\nradius = 1.0\n",
+            "[[shapes]]\nname = \"a\"\ntype = \"circle\"\nheight = 1.0\n",
+            "[[shapes]]\nname = \"a\"\ntype = \"box\"\nsize = [1.0, 1.0]\n",
+            "[[shapes]]\nname = \"a\"\ntype = \"cone\"\nsize = [1.0, 1.0, 1.0]\n",
             "[[shapes]]\nname = \"a\"\ntype = \"sphere\"\nsize = [1.0, 1.0, 1.0]\n",
             "[[shapes]]\nname = \"a\"\ntype = \"hull\"\ntranslation = [0.0, 0.0, 0.0]\n",
             "[[shapes]]\nname = \"a\"\ntype = \"box\"\nsize = [1.0, 0.0, 1.0]\n",
