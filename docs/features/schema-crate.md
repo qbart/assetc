@@ -15,7 +15,8 @@ same problems with the same messages, the same JSON written back, the same
   member of the Cargo workspace, and is published to
   [crates.io](https://crates.io/crates/assetc-schema).
 - Depends on [`assetc-id`](id-crate.md) (hashes and asset IDs),
-  [`assetc-colors`](colors.md) (hex colors), `serde_json` (with
+  [`assetc-colors`](colors.md) (hex colors), `matma` (no default features:
+  the Hermite segments of curves), `serde_json` (with
   `preserve_order`, so files keep their key order) and `toml` (attached
   structs in TOML files).
 - Holds the text formats ([`.aschema`](../spec/aschema.md),

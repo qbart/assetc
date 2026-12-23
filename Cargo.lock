@@ -321,6 +321,9 @@ dependencies = [
 [[package]]
 name = "assetc"
 version = "0.10.0"
+dependencies = [
+ "assetc-id",
+]
 
 [[package]]
 name = "assetc-atlas"
@@ -354,9 +357,11 @@ dependencies = [
  "assetc-collider",
  "assetc-colors",
  "assetc-ibl",
+ "assetc-id",
  "assetc-mesh",
  "assetc-mips",
  "assetc-noise",
+ "assetc-schema",
  "base64 0.23.1",
  "bevy",
  "bevy_egui",
@@ -392,6 +397,10 @@ name = "assetc-ibl"
 version = "0.10.0"
 
 [[package]]
+name = "assetc-id"
+version = "0.10.0"
+
+[[package]]
 name = "assetc-mesh"
 version = "0.10.0"
 dependencies = [
@@ -411,6 +420,18 @@ version = "0.10.0"
 dependencies = [
  "assetc-colors",
  "libm",
+]
+
+[[package]]
+name = "assetc-schema"
+version = "0.10.0"
+dependencies = [
+ "assetc-colors",
+ "assetc-id",
+ "matma",
+ "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

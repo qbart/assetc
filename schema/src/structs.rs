@@ -468,14 +468,10 @@ pub fn finish(
         }
         return Err(message);
     }
-    Ok(crate::compiled::encode_structs(scopes, schemas))
+    Ok(crate::bin::encode_structs(scopes, schemas))
 }
 
-/// The schema's `.aschema.bin` asset ID, from its input-relative path.
-pub fn schema_id(rel: &str) -> u64 {
-    let stem = rel.rsplit_once('.').map_or(rel, |(s, _)| s);
-    crate::hash::fnv1a64(format!("{stem}.aschema.bin").as_bytes())
-}
+pub use assetc_id::schema_id;
 
 #[cfg(test)]
 mod tests {

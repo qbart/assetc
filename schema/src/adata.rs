@@ -605,7 +605,10 @@ pub fn asset_files(input: &Path) -> Vec<String> {
                     .unwrap_or_default()
             };
             match e.file_type() {
-                Ok(t) if t.is_dir() && crate::atlas::is_atlas(&path) => out.push(rel()),
+                // An atlas is a folder named `*.atlas`.
+                Ok(t) if t.is_dir() && aschema::asset_kind(&rel()) == Some("atlas") => {
+                    out.push(rel())
+                }
                 Ok(t) if t.is_dir() => walk(input, &path, out),
                 Ok(t) if t.is_file() && aschema::asset_kind(&rel()).is_some() => out.push(rel()),
                 _ => {}
@@ -854,14 +857,12 @@ mod tests {
             ]
         );
 
-        let bytes =
-            crate::compiled::encode_data(&data, &schema(), "enemies/goblins.adata", &others);
-        let reader = crate::chunks::Reader::parse(&bytes, crate::compiled::ADATA).unwrap();
-        let refs = reader.require("REFS").unwrap();
+        let bytes = crate::bin::encode_data(&data, &schema(), "enemies/goblins.adata", &others);
+        let refs = crate::chunks::chunk(&bytes, crate::bin::ADATA, "REFS").unwrap();
         assert_eq!(refs.len(), 24);
         let u64_at = |at: usize| u64::from_le_bytes(refs[at..at + 8].try_into().unwrap());
         assert_eq!(u64_at(0), aschema::asset_id("weapons.adata"));
-        assert_eq!(u64_at(8), crate::hash::fnv1a64(b"axe"));
+        assert_eq!(u64_at(8), assetc_id::fnv1a64(b"axe"));
         assert_eq!(refs[16], 1);
     }
 

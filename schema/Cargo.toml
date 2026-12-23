@@ -1,0 +1,26 @@
+[package]
+name = "assetc-schema"
+version = "0.10.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Bartłomiej Wójtowicz"]
+description = "The typed data of assetc: .aschema schemas, .adata data files and attached structs, read, checked, written back and compiled into .aschema.bin and .adata.bin"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/qbart/assetc"
+homepage = "https://github.com/qbart/assetc"
+readme = "README.md"
+keywords = ["gamedev", "schema", "data", "assets", "serialization"]
+categories = ["game-development", "encoding", "parser-implementations"]
+
+[dependencies]
+assetc-id = { path = "../id", version = "0.10.0" }
+assetc-colors = { path = "../colors", version = "0.10.0" }
+# Curves: Hermite segments and their slopes.
+matma = { version = "0.3.0", default-features = false }
+# Files keep their key order when written back.
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+# Attached structs in TOML files (atlas.toml, .amod).
+toml = "1.1.8"
+
+[dev-dependencies]
+tempfile = "3.27.0"

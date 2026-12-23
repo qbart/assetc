@@ -792,11 +792,7 @@ pub fn relative(input: &Path, file: &Path) -> Result<String, String> {
 }
 
 pub fn strip_extension(rel: &str) -> &str {
-    let name_start = rel.rfind('/').map_or(0, |i| i + 1);
-    match rel[name_start..].rfind('.') {
-        Some(dot) if dot > 0 => &rel[..name_start + dot],
-        _ => rel,
-    }
+    assetc_id::asset_path(rel)
 }
 
 fn decode(source: &Path) -> Result<Image, String> {

@@ -1,4 +1,4 @@
-.PHONY: run build release install demo publish publish-colors publish-atlas publish-noise publish-mips publish-mesh publish-collider publish-ibl publish-sdk publish-check publish-check-colors publish-check-atlas publish-check-noise publish-check-mips publish-check-mesh publish-check-collider publish-check-ibl publish-check-sdk
+.PHONY: run build release install demo publish publish-id publish-colors publish-schema publish-atlas publish-noise publish-mips publish-mesh publish-collider publish-ibl publish-sdk publish-check publish-check-id publish-check-colors publish-check-schema publish-check-atlas publish-check-noise publish-check-mips publish-check-mesh publish-check-collider publish-check-ibl publish-check-sdk
 
 ASSETS ?= tmp/build/assetc.pak
 
@@ -19,13 +19,20 @@ demo:
 	cargo run --release -- pack
 	cargo run --release -p assetc-demo -- $(ASSETS)
 
-# The published crates: assetc-colors, assetc-atlas, assetc-noise and assetc-mips (they depend on
-# colors), assetc-mesh, assetc-collider, assetc-ibl, then the SDK; see
+# The published crates: assetc-id, assetc-colors, assetc-schema (it depends on both),
+# assetc-atlas, assetc-noise and assetc-mips (they depend on colors), assetc-mesh,
+# assetc-collider, assetc-ibl, then the SDK (it depends on id); see
 # docs/features/colors.md#publishing.
-publish: publish-colors publish-atlas publish-noise publish-mips publish-mesh publish-collider publish-ibl publish-sdk
+publish: publish-id publish-colors publish-schema publish-atlas publish-noise publish-mips publish-mesh publish-collider publish-ibl publish-sdk
+
+publish-id:
+	cargo publish -p assetc-id
 
 publish-colors:
 	cargo publish -p assetc-colors
+
+publish-schema:
+	cargo publish -p assetc-schema
 
 publish-atlas:
 	cargo publish -p assetc-atlas
@@ -48,10 +55,16 @@ publish-ibl:
 publish-sdk:
 	cargo publish -p assetc
 
-publish-check: publish-check-colors publish-check-atlas publish-check-noise publish-check-mips publish-check-mesh publish-check-collider publish-check-ibl publish-check-sdk
+publish-check: publish-check-id publish-check-colors publish-check-schema publish-check-atlas publish-check-noise publish-check-mips publish-check-mesh publish-check-collider publish-check-ibl publish-check-sdk
+
+publish-check-id:
+	cargo publish -p assetc-id --dry-run
 
 publish-check-colors:
 	cargo publish -p assetc-colors --dry-run
+
+publish-check-schema:
+	cargo publish -p assetc-schema --dry-run
 
 publish-check-atlas:
 	cargo publish -p assetc-atlas --dry-run

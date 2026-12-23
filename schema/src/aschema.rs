@@ -448,47 +448,7 @@ pub const ASSET_KINDS: [(&str, &str); 13] = [
     ("data", "Data"),
 ];
 
-/// The asset kind of an input path, by its name.
-pub fn asset_kind(path: &str) -> Option<&'static str> {
-    let lower = path.to_ascii_lowercase();
-    let ext = lower.rsplit_once('.').map(|(_, e)| e)?;
-    Some(match ext {
-        "png" | "jpg" | "jpeg" | "tga" => "texture",
-        "anoise" => "noise",
-        "agradient" => "gradient",
-        "apalette" => "palette",
-        "gltf" | "glb" => "model",
-        "ttf" | "otf" => "font",
-        "cube" => "lut",
-        "exr" => "hdr",
-        "atlas" => "atlas",
-        "amat" | "acmat" => "material",
-        "agraph" => "graph",
-        "atree" => "tree",
-        "adata" => "data",
-        _ => return None,
-    })
-}
-
-/// The asset ID the build gives an input file's main output (`0` for `""`); see
-/// docs/spec/adata.bin.md.
-pub fn asset_id(path: &str) -> u64 {
-    if path.is_empty() {
-        return 0;
-    }
-    let stem = |p: &str| p.rsplit_once('.').map_or(p, |(s, _)| s).to_owned();
-    let asset_path = match asset_kind(path) {
-        Some("material") => format!("{path}.bin"),
-        Some("model") => format!("{}.amesh.bin", stem(path)),
-        Some("font") => format!("{}.afont.bin", stem(path)),
-        Some("atlas") => format!("{}.aatlas.bin", stem(path)),
-        Some("graph") => format!("{}.agraph.bin", stem(path)),
-        Some("tree") => format!("{}.atree.bin", stem(path)),
-        Some("data") => format!("{}.adata.bin", stem(path)),
-        _ => stem(path),
-    };
-    crate::hash::fnv1a64(asset_path.as_bytes())
-}
+pub use assetc_id::{asset_id, asset_kind};
 
 /// Whether `name` is reserved: a primitive or a generic.
 pub fn is_reserved(name: &str) -> bool {
@@ -702,7 +662,7 @@ pub fn gradient_stops(value: &Value) -> Result<Vec<(f64, [u8; 4])>, String> {
         if stops.last().is_some_and(|s| s.0 > t) {
             return Err("gradient stops are not sorted by t".into());
         }
-        let color = crate::gradient::parse_color(color).unwrap_or([0, 0, 0, 255]);
+        let color = assetc_colors::space::parse_hex(color).unwrap_or([0, 0, 0, 255]);
         stops.push((t, color));
     }
     if stops.len() < 2 {
@@ -1258,12 +1218,12 @@ mod tests {
         assert_eq!(asset_kind("fx/boom.atlas"), Some("atlas"));
         assert_eq!(
             asset_id("textures/grass.png"),
-            crate::hash::fnv1a64(b"textures/grass")
+            assetc_id::fnv1a64(b"textures/grass")
         );
-        assert_eq!(asset_id("Fox.glb"), crate::hash::fnv1a64(b"Fox.amesh.bin"));
+        assert_eq!(asset_id("Fox.glb"), assetc_id::fnv1a64(b"Fox.amesh.bin"));
         assert_eq!(
             asset_id("brick/brick.amat"),
-            crate::hash::fnv1a64(b"brick/brick.amat.bin")
+            assetc_id::fnv1a64(b"brick/brick.amat.bin")
         );
         assert_eq!(asset_id(""), 0);
         let schema = Schema::default();

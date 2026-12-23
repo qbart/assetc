@@ -1,11 +1,9 @@
 mod aanim;
 mod acmat;
 mod acollider;
-mod adata;
 mod agraph;
 mod amesh;
 mod amod;
-mod aschema;
 mod assets;
 mod atex;
 mod atlas;
@@ -48,13 +46,15 @@ mod preview_custom;
 mod relocate;
 mod settings;
 mod shader;
-mod structs;
 mod texture;
 mod texture_paint;
 mod theme;
 mod tree;
 mod ui;
 mod vertex_colors;
+
+// Schemas, data files and attached structs; see docs/features/schema-crate.md.
+use assetc_schema::{adata, aschema, structs};
 
 // Color logic is the assetc-colors crate's; see docs/features/colors.md.
 use assetc_colors::{lut, vision};

@@ -1,0 +1,15 @@
+[package]
+name = "assetc-id"
+version = "0.10.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Bartłomiej Wójtowicz"]
+description = "The asset IDs of assetc: the FNV-1a-64 hash behind every asset ID and name hash, and the rules that turn an input path into the ID of its built output"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/qbart/assetc"
+homepage = "https://github.com/qbart/assetc"
+readme = "README.md"
+keywords = ["gamedev", "assets", "fnv", "hash", "id"]
+categories = ["game-development", "algorithms"]
+
+[dependencies]
